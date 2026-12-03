@@ -365,8 +365,9 @@ async function verifySession(token, env) {
   }
 }
 
-function cookieStr(name, value, maxAgeSec) {
-  return `${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAgeSec}`;
+function cookieStr(name, value, maxAgeSec, host = '') {
+  const domainAttr = host === 'vants.cc' || host.endsWith('.vants.cc') ? '; Domain=.vants.cc' : '';
+  return `${name}=${encodeURIComponent(value)}; Path=/${domainAttr}; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAgeSec}`;
 }
 
 function jsonNoStore(data, status = 200, extraHeaders = {}) {
@@ -467,7 +468,7 @@ export default {
           Location: `${url.origin}/?discord_login=ok#perfil/temporada-4`,
           'Cache-Control': 'no-store',
         });
-        headers.append('Set-Cookie', cookieStr(SESSION_COOKIE, sessionToken, SESSION_TTL_SEC));
+        headers.append('Set-Cookie', cookieStr(SESSION_COOKIE, sessionToken, SESSION_TTL_SEC, url.hostname));
         headers.append('Set-Cookie', cookieStr(STATE_COOKIE, '', 0));
         return new Response(null, { status: 302, headers });
       } catch {
@@ -543,21 +544,17 @@ export default {
       });
     }
 
-    // 0D. Logout (clears signed session cookie)
+    // 0D. Logout (clears signed session cookie across *.vants.cc)
     if (url.pathname === '/api/auth/logout' && (request.method === 'POST' || request.method === 'GET')) {
+      const headers = new Headers({ 'Cache-Control': 'no-store' });
+      headers.append('Set-Cookie', cookieStr(SESSION_COOKIE, '', 0, url.hostname));
+      headers.append('Set-Cookie', cookieStr(SESSION_COOKIE, '', 0));
       if (request.method === 'GET') {
-        return new Response(null, {
-          status: 302,
-          headers: {
-            Location: `${url.origin}/#tracker`,
-            'Set-Cookie': cookieStr(SESSION_COOKIE, '', 0),
-            'Cache-Control': 'no-store',
-          },
-        });
+        headers.set('Location', `${url.origin}/#tracker`);
+        return new Response(null, { status: 302, headers });
       }
-      return jsonNoStore({ ok: true }, 200, {
-        'Set-Cookie': cookieStr(SESSION_COOKIE, '', 0),
-      });
+      headers.set('Content-Type', 'application/json; charset=utf-8');
+      return new Response(JSON.stringify({ ok: true }), { status: 200, headers });
     }
 
     // 1. Live Automatic ValoTracker + Discord Ranking & Distribution (ALL Discord members)
