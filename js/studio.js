@@ -132,16 +132,19 @@
     rankDraft: null,
     discordDraft: null,
     discordServer: {
-      name: 'VANTS Discord',
+      name: 'VANTS Creators',
       tag: 'Servidor oficial',
-      desc: 'Conecta tu servidor real de Discord para mostrar tu perfil, invitación oficial y miembros conectados en vivo.',
+      desc: 'Servidor oficial de Discord conectado a VANTS TRACK.',
       inviteUrl: '',
-      guildId: '',
+      guildId: '1546641331927908472',
       icon: 'assets/672d9.svg',
       iconBg: '#5865f2',
       banner: 'assets/hero-arena.jpg',
     },
     discordWidget: null,
+    discordMembers: [],
+    discordSource: '',
+    discordGuildLive: null,
     token: localStorage.getItem('vants.token') || '',
     user: {
       handle: 'Jugador', tag: '#VANTS', rank: 'Sin clasificar', rankTier: 0, rankRr: 0, peakRank: 'Sin registro',
@@ -294,11 +297,15 @@
   const hydratedUser = loadSavedUser();
   if (hydratedUser) state.user = { ...state.user, ...hydratedUser };
 
-  // ---------- Permanent Discord Server Profile Storage + Live Widget Sync ----------
+  // ---------- Permanent Discord Server Profile Storage + Live Members Sync ----------
   const DISCORD_KEY = 'vants.track.discord.v1';
   try {
     const savedSrv = localStorage.getItem(DISCORD_KEY);
-    if (savedSrv) state.discordServer = { ...state.discordServer, ...JSON.parse(savedSrv) };
+    if (savedSrv) {
+      const parsed = JSON.parse(savedSrv);
+      state.discordServer = { ...state.discordServer, ...parsed };
+      if (!state.discordServer.guildId) state.discordServer.guildId = '1546641331927908472';
+    }
   } catch {}
 
   function saveDiscordServer(srv) {
@@ -307,21 +314,54 @@
   }
 
   async function syncDiscordWidget(guildId) {
-    const id = String(guildId || '').trim();
-    if (!/^\d{15,22}$/.test(id)) { state.discordWidget = null; return null; }
+    const id = String(guildId || state.discordServer.guildId || '1546641331927908472').trim();
+    if (!/^\d{15,22}$/.test(id)) { state.discordWidget = null; state.discordMembers = []; return null; }
+    // 1. Try our Cloudflare Worker endpoint /api/discord/members (returns all 35+ members when DISCORD_BOT_TOKEN secret is set, or Widget members otherwise)
+    try {
+      const res = await fetch(`/api/discord/members?guildId=${encodeURIComponent(id)}`);
+      const ct = res.headers.get('content-type') || '';
+      if (res.ok && ct.includes('application/json')) {
+        const data = await res.json();
+        state.discordSource = data.source || '';
+        state.discordGuildLive = data.guild || null;
+        state.discordMembers = Array.isArray(data.members) ? data.members : [];
+        if (data.guild) {
+          state.discordWidget = {
+            name: data.guild.name,
+            instant_invite: data.guild.invite || '',
+            presence_count: data.guild.onlineCount || 0,
+            member_count: data.guild.memberCount || state.discordMembers.length,
+          };
+        }
+        render();
+        return data;
+      }
+    } catch {}
+    // 2. Direct public Discord Widget fallback (for localhost without Worker)
     try {
       const res = await fetch(`https://discord.com/api/guilds/${id}/widget.json`);
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const data = await res.json();
+      state.discordSource = 'widget_only';
       state.discordWidget = data;
+      state.discordMembers = (data.members || []).map((m) => ({
+        id: String(m.id),
+        username: m.username,
+        displayName: m.username,
+        avatar: m.avatar_url,
+        role: 'En línea · Discord',
+        roleColor: '#5865f2',
+        status: m.status || 'online',
+        online: true,
+        activity: m.game?.name || '',
+      }));
       render();
       return data;
     } catch {
-      state.discordWidget = null;
       return null;
     }
   }
-  if (state.discordServer.guildId) syncDiscordWidget(state.discordServer.guildId);
+  syncDiscordWidget(state.discordServer.guildId);
 
   let staticDbCache = null;
   function getStaticDb() {
@@ -1074,22 +1114,22 @@
         }
       : {
           handle: vp.player,
-          tag: '#VANTS',
-          rank: `${vp.tier || 'Ranked'} · ${vp.rr} RR`,
+          tag: '#DISCORD',
+          rank: vp.rr ? `${vp.tier || 'Ranked'} · ${vp.rr} RR` : (vp.tier || 'Sin clasificar'),
           rankTier: getRankMeta(null, vp.tier).tier,
           rankRr: Number(vp.rr) || 0,
-          peakRank: `#${vp.pos} en clasificación`,
+          peakRank: vp.pos === 'Discord' ? 'Miembro Discord' : `#${vp.pos} en clasificación`,
           team: vp.team || 'Sin equipo',
-          region: 'Circuito VANTS',
-          mainRole: 'Competidor',
-          bio: `Jugador registrado en la tabla Ranked (#${vp.pos}).`,
-          avatar: null,
-          color: vp.color || '#ef233c',
+          region: 'Discord Oficial',
+          mainRole: vp.role || 'Competidor',
+          bio: vp.bio || `Jugador registrado en la tabla Ranked (#${vp.pos}).`,
+          avatar: vp.avatar || null,
+          color: vp.color || '#5865f2',
           wr: vp.wr || '—',
           kd: '—',
           hs: '—',
           acs: '—',
-          rrPct: Math.min(100, Math.round(((Number(vp.rr) || 0) / 3000) * 100)),
+          rrPct: vp.rr ? Math.min(100, Math.round(((Number(vp.rr) || 0) / 3000) * 100)) : 0,
         };
     const rankMeta = getRankMeta(p.rankTier, p.rank);
 
@@ -1872,30 +1912,36 @@
     const msgs = state.messagesByKey[`vants:${activeCh.id}`] || [];
     const srv = state.discordServer;
     const wg = state.discordWidget;
-    const srvName = wg?.name || srv.name || 'VANTS Discord';
-    const inviteLink = srv.inviteUrl || wg?.instant_invite || '';
+    const gl = state.discordGuildLive;
+    const srvName = gl?.name || wg?.name || srv.name || 'VANTS Creators';
+    const srvIcon = (srv.icon && srv.icon !== 'assets/672d9.svg') ? srv.icon : (gl?.icon || 'assets/672d9.svg');
+    const srvBanner = gl?.banner || srv.banner || 'assets/hero-arena.jpg';
+    const inviteLink = srv.inviteUrl || gl?.invite || wg?.instant_invite || '';
     const voiceTotal = Object.values(state.voiceRooms).reduce((a, b) => a + b.length, 0);
-    const isCustomIco = srv.icon && srv.icon !== 'assets/672d9.svg';
+    const isCustomIco = srvIcon !== 'assets/672d9.svg';
     const myRank = getRankMeta(state.user.rankTier, state.user.rank);
+    const members = state.discordMembers || [];
+    const onlineCount = gl?.onlineCount ?? wg?.presence_count ?? members.filter((m) => m.online).length;
+    const totalMembers = gl?.memberCount || members.length;
 
     return `
     <div class="comm-layout">
       <aside class="comm-side">
         <div class="srv-card">
-          <div class="srv-banner" style="background-image:url('${esc(srv.banner || 'assets/hero-arena.jpg')}')"></div>
+          <div class="srv-banner" style="background-image:url('${esc(srvBanner)}')"></div>
           <div class="srv-body">
             <div class="srv-top-row">
               <div class="srv-ico ${isCustomIco ? 'full-img' : ''}" style="background:${esc(srv.iconBg || '#5865f2')}">
-                <img src="${srv.icon || 'assets/672d9.svg'}" alt="${esc(srvName)}">
+                <img src="${srvIcon}" alt="${esc(srvName)}">
               </div>
               <div class="srv-title">
                 <b>${esc(srvName)} ${SVG.verified}</b>
-                <small>${esc(srv.tag || 'Servidor Discord')}</small>
+                <small>${esc(srv.tag || 'Servidor oficial')}</small>
               </div>
             </div>
             <div class="srv-stats">
-              ${wg ? `<span><i></i>${wg.presence_count || 0} en línea</span>` : `<span><i></i>${voiceTotal} en voz</span>`}
-              <span><i class="blurple"></i>${channels.length} canales</span>
+              <span><i></i>${onlineCount} en línea</span>
+              <span><i class="blurple"></i>${totalMembers || voiceTotal} ${totalMembers ? 'miembros' : 'en voz'}</span>
             </div>
             <div class="srv-actions">
               <button class="btn btn-outline btn-sm js-open-discord-srv" style="height:30px;font-size:12px">Perfil servidor</button>
@@ -1966,14 +2012,20 @@
             : `<button class="btn btn-outline btn-sm js-open-discord-srv" style="width:100%">Configurar servidor Discord</button>`}
         </div>
 
-        ${wg?.members?.length ? `
+        ${members.length ? `
         <div>
-          <div class="comm-group-ttl">Discord en línea (${wg.presence_count || wg.members.length})</div>
-          ${wg.members.slice(0, 12).map((mb) => `
-            <div class="srv-member-row">
-              <img src="${esc(mb.avatar_url)}" alt="${esc(mb.username)}">
-              <span>${esc(mb.username)}</span>
-            </div>`).join('')}
+          <div class="comm-group-ttl">Miembros de Discord (${members.length})</div>
+          ${members.map((mb) => `
+            <button class="srv-member-row" data-inspect-discord="${esc(mb.id)}">
+              <div class="srv-member-av">
+                <img src="${esc(mb.avatar)}" alt="${esc(mb.displayName)}">
+                <span class="srv-member-dot ${mb.online ? 'on' : ''}"></span>
+              </div>
+              <div class="srv-member-info">
+                <b>${esc(mb.displayName)}</b>
+                <small style="color:${mb.online ? 'var(--teal)' : 'var(--tx-3)'}">${esc(mb.activity || mb.role || 'Miembro')}</small>
+              </div>
+            </button>`).join('')}
         </div>` : ''}
 
         <div>
@@ -2544,6 +2596,30 @@
       syncHash();
       window.scrollTo(0, 0);
       render();
+      return;
+    }
+    const idm = t.closest('[data-inspect-discord]');
+    if (idm) {
+      const mb = (state.discordMembers || []).find((x) => String(x.id) === idm.dataset.inspectDiscord);
+      if (mb) {
+        state.viewedPlayer = {
+          player: mb.displayName,
+          team: state.discordGuildLive?.name || state.discordServer.name || 'VANTS Creators',
+          tier: 'Sin clasificar',
+          rr: 0,
+          pos: 'Discord',
+          wr: '—',
+          avatar: mb.avatar,
+          color: mb.roleColor || '#5865f2',
+          role: mb.role || 'Miembro Discord',
+          bio: mb.activity ? `Jugando ${mb.activity} en Discord.` : `Miembro oficial de ${state.discordGuildLive?.name || 'VANTS Creators'} en Discord (@${mb.username}).`,
+        };
+        state.page = 'profile';
+        state.profileSeason = 's4';
+        syncHash();
+        window.scrollTo(0, 0);
+        render();
+      }
       return;
     }
     const ps = t.closest('[data-pseason]');

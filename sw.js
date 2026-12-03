@@ -1,5 +1,5 @@
-const CACHE = 'vants-track-v14';
-const SHELL = ['/', '/index.html', '/css/studio.css?v=14', '/js/studio.js?v=14', '/manifest.webmanifest'];
+const CACHE = 'vants-track-v15';
+const SHELL = ['/', '/index.html', '/css/studio.css?v=15', '/js/studio.js?v=15', '/manifest.webmanifest'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

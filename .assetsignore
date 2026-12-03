@@ -20,6 +20,7 @@ GEMINI.md
 .gitignore
 .assetsignore
 wrangler.jsonc
+worker.js
 server.js
 README.md
 data

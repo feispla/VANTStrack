@@ -1,9 +1,13 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "vants-track",
+  "main": "worker.js",
   "compatibility_date": "2026-11-29",
   "observability": {
     "enabled": true
+  },
+  "vars": {
+    "DISCORD_GUILD_ID": "1546641331927908472"
   },
   "routes": [
     {
@@ -12,6 +16,7 @@
     }
   ],
   "assets": {
-    "directory": "."
+    "directory": ".",
+    "binding": "ASSETS"
   }
 }
