@@ -557,6 +557,69 @@ export default {
       return new Response(JSON.stringify({ ok: true }), { status: 200, headers });
     }
 
+    // 0E. Connected Gaming & Creator Accounts (Epic, FACEIT, Steam, Riot, YouTube, Twitch, Kick, Gosh Live, Twitter/X, Instagram, TikTok)
+    if (url.pathname === '/api/accounts' && request.method === 'GET') {
+      const cookies = parseCookies(request.headers.get('Cookie') || '');
+      const sess = await verifySession(cookies[SESSION_COOKIE], env);
+      const targetId = String(url.searchParams.get('discordId') || sess?.id || '').trim();
+      if (!/^\d{15,22}$/.test(targetId)) {
+        return jsonNoStore({ ok: true, discordId: null, accounts: {} });
+      }
+      const accounts = await loadUserAccounts(env, targetId);
+      return jsonNoStore({ ok: true, discordId: targetId, accounts });
+    }
+
+    if (url.pathname === '/api/accounts/link' && request.method === 'POST') {
+      const cookies = parseCookies(request.headers.get('Cookie') || '');
+      const sess = await verifySession(cookies[SESSION_COOKIE], env);
+      if (!sess) {
+        return jsonNoStore({ ok: false, error: 'Inicia sesión con Discord primero para vincular tus cuentas.' }, 401);
+      }
+      if (!env.DB) return jsonNoStore({ ok: false, error: 'Base D1 no disponible' }, 500);
+      const body = await request.json().catch(() => ({}));
+      const platform = String(body.platform || '').trim().toLowerCase();
+      const rawHandle = String(body.handle || '').trim().slice(0, 120);
+      const cfg = SOCIAL_PLATFORMS[platform];
+      if (!cfg) return jsonNoStore({ ok: false, error: 'Plataforma no soportada' }, 400);
+      if (!rawHandle) return jsonNoStore({ ok: false, error: 'Ingresa tu usuario o enlace de cuenta.' }, 400);
+
+      const { handle, profileUrl } = normalizeSocialHandle(platform, rawHandle);
+      if (!handle) return jsonNoStore({ ok: false, error: 'Formato de usuario inválido.' }, 400);
+
+      await ensureSocialTable(env.DB);
+      await env.DB.prepare(
+        `INSERT INTO track_social_links (discord_id, platform, handle, profile_url, verified, source, updated_at)
+         VALUES (?, ?, ?, ?, 0, 'discord_auth', datetime('now'))
+         ON CONFLICT(discord_id, platform) DO UPDATE SET
+           handle = excluded.handle,
+           profile_url = excluded.profile_url,
+           updated_at = datetime('now')`
+      ).bind(String(sess.id), platform, handle, profileUrl).run();
+
+      const accounts = await loadUserAccounts(env, String(sess.id));
+      return jsonNoStore({ ok: true, discordId: String(sess.id), accounts });
+    }
+
+    if (url.pathname === '/api/accounts/unlink' && request.method === 'POST') {
+      const cookies = parseCookies(request.headers.get('Cookie') || '');
+      const sess = await verifySession(cookies[SESSION_COOKIE], env);
+      if (!sess) {
+        return jsonNoStore({ ok: false, error: 'Inicia sesión con Discord primero.' }, 401);
+      }
+      if (!env.DB) return jsonNoStore({ ok: false, error: 'Base D1 no disponible' }, 500);
+      const body = await request.json().catch(() => ({}));
+      const platform = String(body.platform || '').trim().toLowerCase();
+      if (!SOCIAL_PLATFORMS[platform]) return jsonNoStore({ ok: false, error: 'Plataforma no soportada' }, 400);
+
+      await ensureSocialTable(env.DB);
+      await env.DB.prepare(
+        'DELETE FROM track_social_links WHERE discord_id = ? AND platform = ?'
+      ).bind(String(sess.id), platform).run();
+
+      const accounts = await loadUserAccounts(env, String(sess.id));
+      return jsonNoStore({ ok: true, discordId: String(sess.id), accounts });
+    }
+
     // 1. Live Automatic ValoTracker + Discord Ranking & Distribution (ALL Discord members)
     if (url.pathname === '/api/valotracker' && request.method === 'GET') {
       try {
@@ -747,4 +810,117 @@ function json(data, status = 200) {
       'Cache-Control': 'public, max-age=20',
     },
   });
+}
+
+
+// ---------- Connected Accounts Helpers (D1 track_social_links + vants_links + integ_epic) ----------
+const SOCIAL_PLATFORMS = {
+  epic:      { label: 'Epic Games',  url: (h) => `https://store.epicgames.com/u/${encodeURIComponent(h)}` },
+  faceit:    { label: 'FACEIT',      url: (h) => `https://www.faceit.com/es/players/${encodeURIComponent(h)}` },
+  steam:     { label: 'Steam',       url: (h) => (/^\d{17}$/.test(h) ? `https://steamcommunity.com/profiles/${h}` : `https://steamcommunity.com/id/${encodeURIComponent(h)}`) },
+  riot:      { label: 'Riot Games',  url: (h) => `https://tracker.gg/valorant/profile/riot/${encodeURIComponent(h)}/overview` },
+  youtube:   { label: 'YouTube',     url: (h) => `https://www.youtube.com/@${encodeURIComponent(h.replace(/^@/, ''))}` },
+  twitch:    { label: 'Twitch',      url: (h) => `https://www.twitch.tv/${encodeURIComponent(h.replace(/^@/, ''))}` },
+  kick:      { label: 'Kick',        url: (h) => `https://kick.com/${encodeURIComponent(h.replace(/^@/, ''))}` },
+  gosh:      { label: 'Gosh Live',   url: (h) => `https://gosh.live/${encodeURIComponent(h.replace(/^@/, ''))}` },
+  twitter:   { label: 'Twitter / X', url: (h) => `https://x.com/${encodeURIComponent(h.replace(/^@/, ''))}` },
+  instagram: { label: 'Instagram',   url: (h) => `https://www.instagram.com/${encodeURIComponent(h.replace(/^@/, ''))}/` },
+  tiktok:    { label: 'TikTok',      url: (h) => `https://www.tiktok.com/@${encodeURIComponent(h.replace(/^@/, ''))}` },
+};
+
+function normalizeSocialHandle(platform, raw) {
+  let clean = String(raw || '').trim().replace(/[\r\n\t]/g, '');
+  let customUrl = null;
+  if (/^https?:\/\//i.test(clean)) {
+    try {
+      const u = new URL(clean);
+      customUrl = u.toString();
+      const segs = u.pathname.split('/').filter(Boolean);
+      clean = segs[segs.length - 1] || u.hostname;
+    } catch {}
+  }
+  const handle = clean.slice(0, 64).trim();
+  const cfg = SOCIAL_PLATFORMS[platform];
+  const profileUrl = customUrl || (cfg ? cfg.url(handle) : null);
+  return { handle, profileUrl };
+}
+
+async function ensureSocialTable(db) {
+  if (!db) return;
+  await db.prepare(
+    `CREATE TABLE IF NOT EXISTS track_social_links (
+      discord_id TEXT NOT NULL,
+      platform TEXT NOT NULL,
+      handle TEXT NOT NULL,
+      profile_url TEXT,
+      verified INTEGER DEFAULT 0,
+      source TEXT DEFAULT 'discord_auth',
+      updated_at TEXT DEFAULT (datetime('now')),
+      PRIMARY KEY (discord_id, platform)
+    )`
+  ).run().catch(() => {});
+}
+
+async function loadUserAccounts(env, discordId) {
+  const accounts = {};
+  if (!env.DB || !discordId) return accounts;
+
+  await ensureSocialTable(env.DB);
+  const [customRes, subRow] = await Promise.all([
+    env.DB.prepare(
+      'SELECT platform, handle, profile_url, verified, source, updated_at FROM track_social_links WHERE discord_id = ?'
+    ).bind(discordId).all().catch(() => ({ results: [] })),
+    env.DB.prepare(
+      "SELECT auth0_sub FROM vants_links WHERE platform = 'discord' AND platform_user_id = ? LIMIT 1"
+    ).bind(discordId).first().catch(() => null),
+  ]);
+
+  for (const row of (customRes.results || [])) {
+    accounts[row.platform] = {
+      platform: row.platform,
+      handle: row.handle,
+      profileUrl: row.profile_url || SOCIAL_PLATFORMS[row.platform]?.url(row.handle) || null,
+      verified: Boolean(row.verified),
+      source: row.source || 'discord_auth',
+      updatedAt: row.updated_at || null,
+    };
+  }
+
+  // Merge official OAuth-verified links from vants.cc (vants_links + integ_epic) if Discord is linked there too
+  if (subRow?.auth0_sub) {
+    const [oauthLinks, epicRow] = await Promise.all([
+      env.DB.prepare(
+        'SELECT platform, handle, platform_user_id FROM vants_links WHERE auth0_sub = ?'
+      ).bind(subRow.auth0_sub).all().catch(() => ({ results: [] })),
+      env.DB.prepare(
+        'SELECT account_id, display_name FROM integ_epic WHERE auth0_sub = ? LIMIT 1'
+      ).bind(subRow.auth0_sub).first().catch(() => null),
+    ]);
+    for (const r of (oauthLinks.results || [])) {
+      const pKey = r.platform === 'x' ? 'twitter' : r.platform;
+      if (SOCIAL_PLATFORMS[pKey] && r.handle) {
+        accounts[pKey] = {
+          platform: pKey,
+          handle: r.handle,
+          profileUrl: SOCIAL_PLATFORMS[pKey].url(r.handle),
+          verified: true,
+          source: 'vants_oauth',
+          updatedAt: null,
+        };
+      }
+    }
+    if (epicRow?.account_id) {
+      const epicName = epicRow.display_name || epicRow.account_id;
+      accounts.epic = {
+        platform: 'epic',
+        handle: epicName,
+        profileUrl: SOCIAL_PLATFORMS.epic.url(epicName),
+        verified: true,
+        source: 'epic_oauth',
+        updatedAt: null,
+      };
+    }
+  }
+
+  return accounts;
 }

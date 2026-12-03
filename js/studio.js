@@ -35,6 +35,21 @@
   ];
   const AVATAR_COLORS = ['#ef233c', '#2dd4bf', '#7c3aed', '#3b82f6', '#f5a623'];
 
+  // All 11 Gaming & Creator Account Link Platforms (plus native Discord OAuth2)
+  const CONNECTED_PLATFORMS = [
+    { id: 'epic',      name: 'Epic Games',  group: 'Juegos & Competitivo', color: '#e2e8f0', badge: 'EG', placeholder: 'Tu nombre en Epic / Fortnite', oauthUrl: 'https://vants.cc/perfil/cuentas' },
+    { id: 'faceit',    name: 'FACEIT',      group: 'Juegos & Competitivo', color: '#ff5500', badge: 'FC', placeholder: 'Tu nickname de FACEIT', oauthUrl: 'https://vants.cc/perfil/cuentas' },
+    { id: 'steam',     name: 'Steam',       group: 'Juegos & Competitivo', color: '#66c0f4', badge: 'ST', placeholder: 'Tu Steam ID o URL personalizada', oauthUrl: 'https://vants.cc/perfil/cuentas' },
+    { id: 'riot',      name: 'Riot Games',  group: 'Juegos & Competitivo', color: '#eb0029', badge: 'RG', placeholder: 'Tu Riot ID (ej. FE1SS#LATAM)', oauthUrl: '' },
+    { id: 'youtube',   name: 'YouTube',     group: 'Streaming & Redes',    color: '#ff0033', badge: 'YT', placeholder: '@tucanal o URL de YouTube', oauthUrl: 'https://vants.cc/perfil/cuentas' },
+    { id: 'twitch',    name: 'Twitch',      group: 'Streaming & Redes',    color: '#9146ff', badge: 'TW', placeholder: 'Tu canal de Twitch', oauthUrl: 'https://vants.cc/perfil/cuentas' },
+    { id: 'kick',      name: 'Kick',        group: 'Streaming & Redes',    color: '#53fc18', badge: 'KK', placeholder: 'Tu canal de Kick', oauthUrl: '' },
+    { id: 'gosh',      name: 'Gosh Live',   group: 'Streaming & Redes',    color: '#2dd4bf', badge: 'GL', placeholder: 'Tu usuario o URL de Gosh Live', oauthUrl: '' },
+    { id: 'twitter',   name: 'Twitter / X', group: 'Streaming & Redes',    color: '#ffffff', badge: 'X',  placeholder: '@tuusuario en X', oauthUrl: '' },
+    { id: 'instagram', name: 'Instagram',   group: 'Streaming & Redes',    color: '#e1306c', badge: 'IG', placeholder: '@tuusuario en Instagram', oauthUrl: '' },
+    { id: 'tiktok',    name: 'TikTok',      group: 'Streaming & Redes',    color: '#00f2ea', badge: 'TT', placeholder: '@tuusuario en TikTok', oauthUrl: '' },
+  ];
+
   // Official VALORANT Competitive Ranks (valorant-api.com es-MX, 26 official tiers + local HD PNG emblems)
   const VALORANT_RANKS = [
     { tier: 0,  name: 'Sin clasificar', division: 'SIN CLASIFICAR', color: '#646b7d', icon: 'assets/ranks/0.png' },
@@ -154,6 +169,7 @@
       clientId: '1564805627979632730',
       redirectUri: 'https://track.vants.cc/api/auth/discord/callback',
     },
+    accountsByDiscordId: {},
     valotracker: { totalDiscord: 0, totalRanked: 0, ultima: null, distribution: [], jugadores: [] },
     token: localStorage.getItem('vants.token') || '',
     user: {
@@ -506,6 +522,7 @@
             discordAuthed: true,
           };
           saveUserLocally(state.user);
+          fetchAccountsFor(String(u.discordId));
           if (loginOk) toast(`Sesión verificada con Discord: ${state.user.handle} (${state.user.rank})`);
         } else if (state.user.discordId || state.user.discordAuthed || state.user.rankSource === 'ValoTracker') {
           // Enforce real OAuth2 verification: unauthenticated visitors cannot hold a claimed Discord profile
@@ -533,6 +550,24 @@
     } catch {}
   }
   syncAuthSession();
+
+  async function fetchAccountsFor(discordId) {
+    const id = String(discordId || '').trim();
+    if (!/^\d{15,22}$/.test(id)) return {};
+    try {
+      const res = await fetch(`/api/accounts?discordId=${encodeURIComponent(id)}`, { credentials: 'same-origin' });
+      const ct = res.headers.get('content-type') || '';
+      if (res.ok && ct.includes('application/json')) {
+        const data = await res.json();
+        if (data?.ok) {
+          state.accountsByDiscordId[id] = data.accounts || {};
+          render();
+          return state.accountsByDiscordId[id];
+        }
+      }
+    } catch {}
+    return state.accountsByDiscordId[id] || {};
+  }
 
   // ---------- Live ValoTracker Sync (roles de VALORANT desde Discord → VANTS TRACK) ----------
   async function syncValotracker() {
@@ -802,6 +837,7 @@
 
   const PROFILE_HASH = {
     s4: '#perfil/temporada-4',
+    cuentas: '#perfil/cuentas',
     overall: '#perfil/historial',
     comp: '#perfil/torneos',
     integrations: '#perfil/integraciones',
@@ -830,6 +866,7 @@
     if (h === '#juegos') state.page = 'games';
     else if (h === '#tracker') state.page = 'tracker';
     else if (h === '#comunidad') state.page = 'community';
+    else if (h === '#perfil/cuentas') { state.page = 'profile'; state.profileSeason = 'cuentas'; }
     else if (h === '#perfil/historial') { state.page = 'profile'; state.profileSeason = 'overall'; }
     else if (h === '#perfil/torneos') { state.page = 'profile'; state.profileSeason = 'comp'; }
     else if (h === '#perfil/integraciones' || h === '#integraciones') { state.page = 'profile'; state.profileSeason = 'integrations'; }
@@ -2050,7 +2087,105 @@
              <p>Cuando captures o subas una jugada con VANTS Clipper aparecerá aquí en tu galería.</p>
              <button class="btn btn-red btn-sm js-open-clip">+ Subir primer clip</button>
            </div>`}`;
+    } else if (season === 'cuentas') {
+      const targetDiscordId = isMe ? state.user.discordId : p.discordId;
+      const acctMap = (targetDiscordId && state.accountsByDiscordId[targetDiscordId]) || {};
+      const connectedCount = (targetDiscordId && (!isMe || state.auth.authenticated) ? 1 : 0) + Object.keys(acctMap).length;
+      const canEdit = isMe && state.auth.authenticated;
+      const gamingPlats = CONNECTED_PLATFORMS.filter((x) => x.group === 'Juegos & Competitivo');
+      const creatorPlats = CONNECTED_PLATFORMS.filter((x) => x.group === 'Streaming & Redes');
+
+      const renderAcctCard = (pl) => {
+        const linked = acctMap[pl.id] || null;
+        return `
+        <article class="acct-card ${linked ? 'linked' : ''}">
+          <div class="acct-head">
+            <span class="acct-badge" style="border-color:${pl.color}66;color:${pl.color};background:${pl.color}16">${esc(pl.badge)}</span>
+            <div style="min-width:0;flex:1">
+              <b>${esc(pl.name)}</b>
+              <small>${linked ? (linked.verified ? 'Verificada OAuth · vants.cc' : 'Conectada en VANTS TRACK') : 'Sin conectar'}</small>
+            </div>
+            <span class="acct-pill ${linked ? (linked.verified ? 'ok' : 'on') : ''}">${linked ? (linked.verified ? 'VERIFICADA' : 'CONECTADA') : 'PENDIENTE'}</span>
+          </div>
+          ${linked
+            ? `<div class="acct-linked-row">
+                 <a href="${esc(linked.profileUrl || '#')}" target="_blank" rel="noopener" class="acct-handle-link">${esc(linked.handle)} ↗</a>
+               </div>`
+            : `<p class="acct-desc">${esc(pl.placeholder)}</p>`}
+          <div class="acct-foot">
+            ${canEdit
+              ? `<button type="button" class="btn ${linked ? 'btn-outline' : 'btn-red'} btn-sm" data-link-acct="${pl.id}">${linked ? 'Editar' : 'Conectar'}</button>
+                 ${linked ? `<button type="button" class="btn btn-outline btn-sm" data-unlink-acct="${pl.id}">Quitar</button>` : ''}
+                 ${pl.oauthUrl ? `<a href="${esc(pl.oauthUrl)}" target="_blank" rel="noopener" class="btn btn-outline btn-sm" style="margin-left:auto;text-decoration:none">OAuth vants.cc ↗</a>` : ''}`
+              : (isMe
+                  ? `<button type="button" class="btn btn-discord btn-sm js-discord-login">${SVG.discord} Entra con Discord</button>`
+                  : (linked && linked.profileUrl ? `<a href="${esc(linked.profileUrl)}" target="_blank" rel="noopener" class="btn btn-outline btn-sm" style="text-decoration:none">Abrir perfil ↗</a>` : `<span style="font-size:12px;color:var(--tx-3)">No vinculada</span>`))}
+          </div>
+        </article>`;
+      };
+
+      tabBody = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+        <div>
+          <h2 style="font-size:20px">Cuentas Conectadas · ${esc(p.handle)}</h2>
+          <p style="font-size:13px;color:var(--tx-3);margin-top:4px">Conecta tus cuentas de juegos, streaming y redes sociales verificadas con tu sesión de Discord (${connectedCount}/12 activas).</p>
+        </div>
+        ${isMe && !state.auth.authenticated
+          ? `<button class="btn btn-discord btn-sm js-discord-login">${SVG.discord} Iniciar sesión con Discord</button>`
+          : `<span class="vt-source-pill">${connectedCount} de 12 conectadas</span>`}
+      </div>
+
+      ${isMe && !state.auth.authenticated ? `
+      <div class="vt-sync-box" style="border-color:rgba(88,101,242,.45);background:rgba(88,101,242,.08);flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap">
+        <div>
+          <b style="color:#fff;font-size:14px;display:block">Inicia sesión con Discord para conectar tus cuentas</b>
+          <span style="font-size:12.5px;color:var(--tx-2)">Así garantizamos que solo el dueño real del perfil pueda vincular Epic Games, FACEIT, Steam, Riot, YouTube, Twitch, Kick, Gosh Live, X, Instagram y TikTok.</span>
+        </div>
+        <button class="btn btn-discord js-discord-login">${SVG.discord} Entrar con Discord</button>
+      </div>` : ''}
+
+      <div class="matte-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+          <h3>Identidad Principal & Juegos Competitivos</h3>
+          <span style="font-size:12px;color:var(--tx-3)">Discord · Epic Games · FACEIT · Steam · Riot Games</span>
+        </div>
+        <div class="acct-grid">
+          <article class="acct-card ${(!isMe || state.auth.authenticated) && targetDiscordId ? 'linked' : ''}">
+            <div class="acct-head">
+              <span class="acct-badge" style="border-color:#5865f266;color:#7983f5;background:#5865f21a">${SVG.discord}</span>
+              <div style="min-width:0;flex:1">
+                <b>Discord</b>
+                <small>${(!isMe || state.auth.authenticated) && targetDiscordId ? 'OAuth2 + ValoTracker automático' : 'Requerido para reclamar perfil'}</small>
+              </div>
+              <span class="acct-pill ${(!isMe || state.auth.authenticated) && targetDiscordId ? 'ok' : ''}">${(!isMe || state.auth.authenticated) && targetDiscordId ? 'VERIFICADA' : 'DESCONECTADA'}</span>
+            </div>
+            <p class="acct-desc">${(!isMe || state.auth.authenticated) && targetDiscordId ? `${esc(p.handle)} (${esc(p.tag)}) · Rango: ${esc(p.rank)}` : 'Inicia sesión con Discord para activar tu rango automático y vincular el resto de plataformas.'}</p>
+            <div class="acct-foot">
+              ${isMe
+                ? (state.auth.authenticated
+                    ? `<button type="button" class="btn btn-outline btn-sm js-discord-logout">${SVG.logout} Cerrar sesión</button>`
+                    : `<button type="button" class="btn btn-discord btn-sm js-discord-login">${SVG.discord} Conectar Discord</button>`)
+                : `<span class="vt-source-pill">VANTS Creators</span>`}
+            </div>
+          </article>
+          ${gamingPlats.map(renderAcctCard).join('')}
+        </div>
+      </div>
+
+      <div class="matte-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+          <h3>Streaming & Redes de Creador</h3>
+          <span style="font-size:12px;color:var(--tx-3)">YouTube · Twitch · Kick · Gosh Live · Twitter / X · Instagram · TikTok</span>
+        </div>
+        <div class="acct-grid">
+          ${creatorPlats.map(renderAcctCard).join('')}
+        </div>
+      </div>`;
     }
+
+    const headerDiscordId = isMe ? (state.auth.authenticated ? state.user.discordId : '') : p.discordId;
+    const headerAccounts = (headerDiscordId && state.accountsByDiscordId[headerDiscordId]) || {};
+    const headerAccountChips = CONNECTED_PLATFORMS.filter((pl) => headerAccounts[pl.id]);
 
     return `
     <section class="prof-banner">
@@ -2092,6 +2227,13 @@
                   ${(isMe ? state.user.discordRoles : p.roles).map((rl) => `
                     <span class="discord-role-chip" style="border-color:${esc(rl.color)}55;color:${esc(rl.color)}"><i style="background:${esc(rl.color)}"></i>${esc(rl.name)}</span>`).join('')}
                 </div>` : ''}
+              ${headerAccountChips.length ? `
+                <div class="prof-social-row">
+                  ${headerAccountChips.map((pl) => {
+                    const ac = headerAccounts[pl.id];
+                    return `<a href="${esc(ac.profileUrl || '#')}" target="_blank" rel="noopener" class="prof-social-pill" style="border-color:${pl.color}44"><b style="color:${pl.color}">${esc(pl.badge)}</b><span>${esc(ac.handle)}</span></a>`;
+                  }).join('')}
+                </div>` : ''}
             </div>
           </div>
 
@@ -2114,6 +2256,7 @@
       <div class="prof-tabs-inner">
         <nav class="prof-tabs" aria-label="Secciones del perfil">
           <a href="#perfil/temporada-4" class="prof-tab ${season === 's4' ? 'active' : ''}" data-pseason="s4">Temporada 4 · Split Actual</a>
+          <a href="#perfil/cuentas" class="prof-tab ${season === 'cuentas' ? 'active' : ''}" data-pseason="cuentas">Cuentas</a>
           <a href="#perfil/historial" class="prof-tab ${season === 'overall' ? 'active' : ''}" data-pseason="overall">Historial General</a>
           <a href="#perfil/torneos" class="prof-tab ${season === 'comp' ? 'active' : ''}" data-pseason="comp">Torneos VANTS</a>
           <a href="#perfil/integraciones" class="prof-tab ${season === 'integrations' ? 'active' : ''}" data-pseason="integrations">Integraciones</a>
@@ -2659,6 +2802,30 @@
           </form>
         </div>`;
       }
+    } else if (state.modal.type === 'link-account') {
+      const pl = CONNECTED_PLATFORMS.find((x) => x.id === state.modal.platform);
+      if (pl) {
+        const cur = (state.user.discordId && state.accountsByDiscordId[state.user.discordId]?.[pl.id]) || null;
+        html = `
+        <div class="modal-bg js-close-modal">
+          <form class="modal-box" id="link-account-form" style="width:min(460px,100%)">
+            <div style="display:flex;align-items:center;gap:10px">
+              <span class="acct-badge" style="border-color:${pl.color}66;color:${pl.color};background:${pl.color}16">${esc(pl.badge)}</span>
+              <h3 style="margin:0">Conectar ${esc(pl.name)}</h3>
+            </div>
+            <p>Tu cuenta de <b>${esc(pl.name)}</b> quedará guardada en tu perfil verificado de Discord y visible en VANTS TRACK.</p>
+            <div class="f-grp">
+              <label>Usuario, ID o URL de ${esc(pl.name)}</label>
+              <input id="la-handle" required maxlength="120" value="${esc(cur?.handle || '')}" placeholder="${esc(pl.placeholder)}" autocomplete="off">
+            </div>
+            ${pl.oauthUrl ? `<p style="font-size:12px;color:var(--tx-3);margin:0">¿Quieres verificación OAuth oficial? También puedes vincularla desde <a href="${esc(pl.oauthUrl)}" target="_blank" rel="noopener" style="color:var(--teal)">vants.cc/perfil/cuentas ↗</a> y se sincronizará aquí automáticamente.</p>` : ''}
+            <div class="modal-foot">
+              <button type="button" class="btn btn-outline js-close-modal">Cancelar</button>
+              <button type="submit" class="btn btn-red">Guardar cuenta</button>
+            </div>
+          </form>
+        </div>`;
+      }
     } else if (state.modal.type === 'clip-play') {
       const c = state.clips.find((x) => x.id === state.modal.id);
       if (c) {
@@ -2832,6 +2999,31 @@
         state.leaderboard = d.leaderboard; state.modal = null; toast('Tabla Ranked actualizada'); render();
       } catch { toast('Error al actualizar ranking'); }
     });
+    $('#link-account-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const platform = state.modal?.platform;
+      const handle = ($('#la-handle')?.value || '').trim();
+      if (!platform || !handle) return;
+      try {
+        const res = await fetch('/api/accounts/link', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ platform, handle }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          toast(data.error || 'No se pudo conectar la cuenta');
+          return;
+        }
+        if (data.discordId) state.accountsByDiscordId[data.discordId] = data.accounts || {};
+        state.modal = null;
+        const plName = CONNECTED_PLATFORMS.find((x) => x.id === platform)?.name || platform;
+        toast(`${plName} conectada correctamente`);
+        render();
+      } catch { toast('Error al guardar la cuenta conectada'); }
+    });
+
     $('#join-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       try {
@@ -3004,6 +3196,37 @@
       else { state.page = 'tracker'; syncHash(); render(); setTimeout(() => $('#clasificacion-discord')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60); }
       return;
     }
+    const la = t.closest('[data-link-acct]');
+    if (la) {
+      if (!state.auth.authenticated) {
+        if (state.auth.oauthConfigured) window.location.href = '/api/auth/discord/login';
+        else { state.modal = 'rank-picker'; renderModals(); }
+        return;
+      }
+      state.modal = { type: 'link-account', platform: la.dataset.linkAcct };
+      renderModals();
+      return;
+    }
+    const ua = t.closest('[data-unlink-acct]');
+    if (ua) {
+      if (!state.auth.authenticated) return;
+      const platform = ua.dataset.unlinkAcct;
+      try {
+        const res = await fetch('/api/accounts/unlink', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ platform }),
+        });
+        const data = await res.json();
+        if (res.ok && data.ok && data.discordId) {
+          state.accountsByDiscordId[data.discordId] = data.accounts || {};
+          toast('Cuenta desconectada');
+          render();
+        }
+      } catch { toast('Error al desconectar cuenta'); }
+      return;
+    }
     const ip = t.closest('[data-inspect-player]');
     if (ip) {
       const found = getMergedRanking().find((x) => x.player === ip.dataset.inspectPlayer);
@@ -3012,6 +3235,7 @@
       } else {
         const mb = found?.discord_id ? (state.discordMembers || []).find((m) => String(m.id) === String(found.discord_id)) : null;
         state.viewedPlayer = mb ? buildDiscordProfile(mb, found?.pos) : (found ? buildDiscordProfile(found, found.pos) : null);
+        if (state.viewedPlayer?.discordId) fetchAccountsFor(state.viewedPlayer.discordId);
       }
       state.page = 'profile';
       state.profileSeason = 's4';
@@ -3034,6 +3258,7 @@
       const mb = (state.discordMembers || []).find((x) => String(x.id) === idm.dataset.inspectDiscord);
       if (mb) {
         state.viewedPlayer = buildDiscordProfile(mb);
+        fetchAccountsFor(mb.id);
         state.page = 'profile';
         state.profileSeason = 's4';
         syncHash();
