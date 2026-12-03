@@ -43,60 +43,35 @@
     g_minecraft: { art: 'assets/898f1.png', tint: 'brightness(0.82) contrast(1.1)' },
   };
 
-  // Curated Astro-style Integrations / Adapters / Plugins catalog
+  // Curated Astro-style Integrations / Adapters / Plugins catalog (no fictional counts)
   const INTEGRATIONS = [
-    { id: 'i_riot', name: '@vants/riot-adapter', cat: 'Adaptadores', official: true, isNew: false, dl: '7.7M', icon: 'assets/4cea5.png', desc: 'Sincroniza partidas, RR, agentes y telemetry en vivo desde Riot Games API.' },
-    { id: 'i_clipper', name: '@vants/clipper-60fps', cat: 'Clipper', official: true, isNew: true, dl: '6.4M', icon: 'assets/a9890.png', desc: 'Captura automática de aces y clutches en 1080p60 sin impacto en FPS.' },
-    { id: 'i_overlay', name: '@vants/live-overlay', cat: 'Overlays', official: true, isNew: false, dl: '3.1M', icon: 'assets/e369c.png', desc: 'Overlay minimalista en partida con K/D, economía de equipo y ping de servidor.' },
-    { id: 'i_discord', name: '@vants/discord-rpc', cat: 'Comunidad', official: true, isNew: false, dl: '2.8M', icon: 'assets/672d9.svg', iconBg: '#5865f2', desc: 'Conecta tu estado en partida, salas de voz y brackets en tiempo real con Discord.' },
-    { id: 'i_anticheat', name: '@vants/kernel-guard', cat: 'Anti-Cheat', official: true, isNew: false, dl: '4.9M', icon: 'assets/31153.png', desc: 'Verificación de integridad para torneos oficiales LATAM y ligas competitivas.' },
-    { id: 'i_obs', name: '@vants/obs-hud', cat: 'Overlays', official: false, isNew: true, dl: '1.2M', icon: 'assets/4d990.png', desc: 'Fuentes de navegador listas para OBS Studio con marcador en vivo y tabla Ranked.' },
-    { id: 'i_apex', name: '@vants/apex-tracker', cat: 'Adaptadores', official: true, isNew: false, dl: '2.1M', icon: 'assets/5e537.png', desc: 'Seguimiento de daño por partida, leyendas y posiciones en Arena Blitz Trios.' },
-    { id: 'i_voice', name: '@vants/spatial-voice', cat: 'Audio & Voz', official: false, isNew: false, dl: '940K', icon: 'assets/68266.png', desc: 'Cancelación de ruido por IA y audio posicional de baja latencia para scrims 5v5.' },
-    { id: 'i_brackets', name: '@vants/bracket-sync', cat: 'Comunidad', official: true, isNew: true, dl: '1.6M', icon: 'assets/86f25.png', desc: 'Reporta resultados de partidas automáticamente al árbol de eliminación del torneo.' },
+    { id: 'i_riot', name: '@vants/riot-adapter', cat: 'Adaptadores', official: true, isNew: false, icon: 'assets/4cea5.png', desc: 'Sincroniza partidas, RR, agentes y telemetría desde Riot Games API.' },
+    { id: 'i_clipper', name: '@vants/clipper-60fps', cat: 'Clipper', official: true, isNew: true, icon: 'assets/a9890.png', desc: 'Captura automática de jugadas en 1080p60 sin impacto en FPS.' },
+    { id: 'i_overlay', name: '@vants/live-overlay', cat: 'Overlays', official: true, isNew: false, icon: 'assets/e369c.png', desc: 'Overlay minimalista en partida con K/D, economía y ping de servidor.' },
+    { id: 'i_discord', name: '@vants/discord-rpc', cat: 'Comunidad', official: true, isNew: false, icon: 'assets/672d9.svg', iconBg: '#5865f2', desc: 'Conecta tu estado en partida, salas de voz y brackets con Discord.' },
+    { id: 'i_anticheat', name: '@vants/kernel-guard', cat: 'Anti-Cheat', official: true, isNew: false, icon: 'assets/31153.png', desc: 'Verificación de integridad para torneos oficiales y ligas competitivas.' },
+    { id: 'i_obs', name: '@vants/obs-hud', cat: 'Overlays', official: false, isNew: true, icon: 'assets/4d990.png', desc: 'Fuentes de navegador listas para OBS Studio con marcador y tabla Ranked.' },
+    { id: 'i_apex', name: '@vants/apex-tracker', cat: 'Adaptadores', official: true, isNew: false, icon: 'assets/5e537.png', desc: 'Seguimiento de daño por partida, leyendas y posiciones en Apex Legends.' },
+    { id: 'i_voice', name: '@vants/spatial-voice', cat: 'Audio & Voz', official: false, isNew: false, icon: 'assets/68266.png', desc: 'Cancelación de ruido y audio posicional de baja latencia para escuadras.' },
+    { id: 'i_brackets', name: '@vants/bracket-sync', cat: 'Comunidad', official: true, isNew: true, icon: 'assets/86f25.png', desc: 'Reporta resultados de partidas automáticamente al árbol del torneo.' },
   ];
 
-  const AGENT_STATS = {
-    VALORANT: [
-      { name: 'Phoenix', color: '#f97316', win: '52.4%', kd: '1.21', score: 234 },
-      { name: 'Jett', color: '#14c6d4', win: '54.2%', kd: '1.28', score: 254 },
-      { name: 'Reyna', color: '#a855f7', win: '51.8%', kd: '1.34', score: 262 },
-      { name: 'Sage', color: '#2dd4bf', win: '54.6%', kd: '1.17', score: 228 },
-    ],
-    'Apex Legends': [
-      { name: 'Horizon', color: '#14c6d4', win: '18.4%', kd: '2.15', score: 890 },
-      { name: 'Wraith', color: '#7c3aed', win: '16.9%', kd: '1.98', score: 845 },
-      { name: 'Pathfinder', color: '#3b82f6', win: '15.2%', kd: '1.84', score: 780 },
-      { name: 'Bangalore', color: '#ef233c', win: '17.1%', kd: '1.91', score: 812 },
-    ],
-    default: [
-      { name: 'Asalto', color: '#ef233c', win: '56.4%', kd: '1.42', score: 310 },
-      { name: 'Control', color: '#14c6d4', win: '53.8%', kd: '1.18', score: 265 },
-      { name: 'Recon', color: '#f5a623', win: '51.2%', kd: '1.51', score: 288 },
-      { name: 'Soporte', color: '#2dd4bf', win: '52.7%', kd: '1.14', score: 240 },
-    ],
-  };
+  // ---------- App State (Zero Fictional Data) ----------
+  let savedInts = [];
+  try { savedInts = JSON.parse(localStorage.getItem('vants.track.ints.v1') || '[]'); } catch {}
 
-  const MATCHES = [
-    { res: 'win', label: 'Victoria', score: '13 - 8', agent: 'J', color: '#14c6d4', kills: 24, hs: '55%', kd: '1.84', avg: '322.2', pct: 84 },
-    { res: 'win', label: 'Victoria', score: '13 - 10', agent: 'V', color: '#7cff3a', kills: 21, hs: '48%', kd: '1.42', avg: '286.4', pct: 74 },
-    { res: 'loss', label: 'Derrota', score: '9 - 13', agent: 'S', color: '#ef233c', kills: 16, hs: '41%', kd: '0.94', avg: '214.0', pct: 46 },
-    { res: 'win', label: 'Victoria', score: '13 - 4', agent: 'B', color: '#f5a623', kills: 19, hs: '62%', kd: '2.11', avg: '341.8', pct: 91 },
-  ];
-
-  // ---------- App State ----------
   const state = {
-    page: 'profile', // 'games' | 'tracker' | 'profile' | 'integrations' | 'dashboard' | 'community'
+    page: 'profile', // 'games' | 'tracker' | 'profile' | 'community'
     selectedGameId: 'g_valorant',
     gameSort: 'popular',
     perfTab: 'Perfil',
-    seasonTab: 'overall',
-    profileSeason: 's4', // 'overall' | 's4' | 'comp'
+    seasonTab: 's4',
+    profileSeason: 's4', // 's4' | 'overall' | 'comp' | 'integrations' | 'dashboard' | 'clips'
     profileMatchFilter: 'all', // 'all' | 'win' | 'loss'
-    viewedPlayer: null, // null = current user, or leaderboard entry object
+    viewedPlayer: null,
     intQuery: '',
     intCats: new Set(),
-    installedInts: new Set(['i_riot', 'i_clipper', 'i_anticheat']),
+    installedInts: new Set(Array.isArray(savedInts) ? savedInts : []),
     channelId: 'sala-general',
     playingGameId: null,
     download: null,
@@ -107,13 +82,14 @@
     photoDraft: null,
     token: localStorage.getItem('vants.token') || '',
     user: {
-      handle: 'Jhoan_VANTS', tag: '#VANTS', rank: 'Radiante · 2480 RR', peakRank: 'Radiante · Top 500 LATAM',
-      team: 'VANTS Elite VE', region: 'Venezuela · LATAM', mainRole: 'Duelista / IGL',
-      bio: 'Jugador competitivo del circuito VANTS LATAM. Scrims diarios 5v5 y torneos oficiales.',
-      role: 'PROPIETARIO', avatar: 'assets/c492c.png', color: '#ef233c',
+      handle: 'Jugador', tag: '#VANTS', rank: 'Sin clasificar', peakRank: 'Sin registro',
+      team: 'Sin equipo', region: 'Sin definir', mainRole: 'Sin rol',
+      bio: 'Completa tu perfil competitivo desde Editar perfil.',
+      role: 'JUGADOR', avatar: null, color: '#ef233c',
     },
     games: [],
     clips: [],
+    matches: [],
     tournaments: [],
     leaderboard: [],
     voiceRooms: {},
@@ -124,59 +100,95 @@
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); state.deferredInstall = e; render(); });
 
-  // ---------- Cloudflare Pages Static Mode Fallback (localStorage) ----------
-  const STATIC_KEY = 'vants.track.static.v1';
+  // ---------- Cloudflare Static Mode Persistence (Zero Mock Data) ----------
+  const STATIC_KEY = 'vants.track.real.v1';
   function seedStaticDb() {
     return {
       user: { ...state.user },
       games: [
-        { id: 'g_valorant', title: 'VALORANT', genre: 'SHOOTER', serverId: 'valorant', logo: 'assets/4cea5.png', cover: 'assets/hero-arena.jpg', version: 'v9.11 · Episodio 9', status: 'installed', sizeGb: 42.4, hours: 318.5, ping: '24 ms · Caracas / Miami', serverHealth: 'OPERATIVO', patchNotes: 'Ajuste de mapas competitivos, balance de centinelas y mejoras de tickrate 128Hz.' },
-        { id: 'g_apex', title: 'Apex Legends', genre: 'SHOOTER', serverId: 'apex', logo: 'assets/5e537.png', cover: 'assets/card-tournament.jpg', version: 'v23.1 · Parche 1.4 GB', status: 'update', sizeGb: 1.4, hours: 142.0, ping: '34 ms · São Paulo / US-East', serverHealth: 'OPERATIVO', patchNotes: 'Parche de estabilidad para Arena Blitz Trios y nuevo modo Ranked Rumble.' },
-        { id: 'g_fortnite', title: 'Fortnite', genre: 'SHOOTER', serverId: 'fortnite', logo: 'assets/86f25.png', cover: 'assets/bento-hardware.jpg', version: 'v32.10 · Zero Build', status: 'installed', sizeGb: 68.2, hours: 95.2, ping: '29 ms · NA-East', serverHealth: 'OPERATIVO', patchNotes: 'Rotación de armas competitivas para VANTS Zero Build Cup.' },
-        { id: 'g_helldivers', title: 'HELLDIVERS II', genre: 'SHOOTER', serverId: 'helldivers', logo: 'assets/76331.png', cover: 'assets/hero-arena.jpg', version: 'v1.001 · Escalation', status: 'available', sizeGb: 71.0, hours: 28.4, ping: '41 ms · LATAM', serverHealth: 'OPERATIVO', patchNotes: 'Nuevas estratagemas tácticas y soporte cooperativo de escuadras VANTS.' },
-        { id: 'g_destiny2', title: 'DESTINY 2', genre: 'SHOOTER', serverId: 'destiny2', logo: 'assets/31153.png', cover: 'assets/card-studio.jpg', version: 'v8.1 · Revenant', status: 'available', sizeGb: 104.5, hours: 64.0, ping: '38 ms · US-East', serverHealth: 'OPERATIVO', patchNotes: 'Asaltos de temporada y balance PvP en Crisol.' },
-        { id: 'g_minecraft', title: 'Minecraft', genre: 'SANDBOX', serverId: 'minecraft', logo: 'assets/bb40f.png', cover: 'assets/898f1.png', version: 'v1.21.4 · VANTS SMP', status: 'installed', sizeGb: 2.8, hours: 210.0, ping: '19 ms · Nodo VANTS', serverHealth: 'OPERATIVO', patchNotes: 'Acceso directo en 1 clic al servidor oficial VANTS SMP.' },
+        { id: 'g_valorant', title: 'VALORANT', genre: 'SHOOTER', serverId: 'valorant', logo: 'assets/4cea5.png', cover: 'assets/hero-arena.jpg', version: 'PC', status: 'available', sizeGb: 0, hours: 0, ping: 'Sin conectar', serverHealth: 'DISPONIBLE' },
+        { id: 'g_apex', title: 'Apex Legends', genre: 'SHOOTER', serverId: 'apex', logo: 'assets/5e537.png', cover: 'assets/card-tournament.jpg', version: 'PC', status: 'available', sizeGb: 0, hours: 0, ping: 'Sin conectar', serverHealth: 'DISPONIBLE' },
+        { id: 'g_fortnite', title: 'Fortnite', genre: 'SHOOTER', serverId: 'fortnite', logo: 'assets/86f25.png', cover: 'assets/bento-hardware.jpg', version: 'PC', status: 'available', sizeGb: 0, hours: 0, ping: 'Sin conectar', serverHealth: 'DISPONIBLE' },
+        { id: 'g_helldivers', title: 'HELLDIVERS II', genre: 'SHOOTER', serverId: 'helldivers', logo: 'assets/76331.png', cover: 'assets/hero-arena.jpg', version: 'PC', status: 'available', sizeGb: 0, hours: 0, ping: 'Sin conectar', serverHealth: 'DISPONIBLE' },
+        { id: 'g_destiny2', title: 'DESTINY 2', genre: 'SHOOTER', serverId: 'destiny2', logo: 'assets/31153.png', cover: 'assets/card-studio.jpg', version: 'PC', status: 'available', sizeGb: 0, hours: 0, ping: 'Sin conectar', serverHealth: 'DISPONIBLE' },
+        { id: 'g_minecraft', title: 'Minecraft', genre: 'SANDBOX', serverId: 'minecraft', logo: 'assets/bb40f.png', cover: 'assets/898f1.png', version: 'PC', status: 'available', sizeGb: 0, hours: 0, ping: 'Sin conectar', serverHealth: 'DISPONIBLE' },
       ],
-      clips: [
-        { id: 'c1', title: 'ACE 1v5 en Ascent · Final Split 03', game: 'VALORANT', author: 'Kripto_Jhoan', duration: '0:28', tag: 'ACE · 240 FPS', thumb: 'assets/hero-arena.jpg', likes: 42, liked: false, time: 'Hace 2 h' },
-        { id: 'c2', title: 'Clutch último anillo sin escudo', game: 'Apex Legends', author: 'Valkiria_IGL', duration: '0:41', tag: 'CLUTCH · 1080p60', thumb: 'assets/card-tournament.jpg', likes: 31, liked: true, time: 'Hace 5 h' },
-        { id: 'c3', title: 'Setup VANTS + Sniper doble headshot', game: 'Fortnite', author: 'NexoSniper', duration: '0:19', tag: 'CLIPPER AUTO', thumb: 'assets/bento-hardware.jpg', likes: 27, liked: false, time: 'Ayer' },
-      ],
-      tournaments: [
-        { id: 't_copa_latam', title: 'COPA VANTS LATAM · SPLIT 04', game: 'VALORANT', platform: 'PC', prize: '$2,500 USD', date: 'Sáb 14 Dic · 19:00 VET', format: '5v5 · Eliminación doble', slotsMax: 32, image: 'assets/hero-arena.jpg', teams: ['Kripto Gaming', 'Furia Andina', 'Nexo Esports', 'Pulso Ranked', 'Sombra Tactical', 'Valkiria 5'] },
-        { id: 't_apex_blitz', title: 'ARENA BLITZ TRIOS', game: 'Apex Legends', platform: 'PC / CONSOLA', prize: '$1,000 USD', date: 'Dom 15 Dic · 18:00 VET', format: 'Trios · 6 partidas', slotsMax: 20, image: 'assets/card-tournament.jpg', teams: ['Apex Circuito', 'Órbita Squad', 'Relámpago', 'Zero Ping'] },
-        { id: 't_fn_cup', title: 'VANTS ZERO BUILD CUP', game: 'Fortnite', platform: 'MULTIPLATAFORMA', prize: '$750 USD', date: 'Vie 20 Dic · 20:00 VET', format: 'Duos · Puntos por eliminación', slotsMax: 50, image: 'assets/bento-hardware.jpg', teams: ['Brisa Duo', 'Titanes VE', 'Cúspide'] },
-      ],
-      leaderboard: [
-        { pos: 1, player: 'Kripto_Jhoan', team: 'Kripto Gaming', rr: 2640, wr: '68%', tier: 'INMORTAL III', color: '#ff1f3d' },
-        { pos: 2, player: 'Valkiria_IGL', team: 'Valkiria 5', rr: 2515, wr: '64%', tier: 'INMORTAL III', color: '#ff1f3d' },
-        { pos: 3, player: 'NexoSniper', team: 'Nexo Esports', rr: 2430, wr: '61%', tier: 'INMORTAL II', color: '#5b8cff' },
-        { pos: 4, player: 'PulsoZero', team: 'Pulso Ranked', rr: 2390, wr: '59%', tier: 'INMORTAL II', color: '#5b8cff' },
-        { pos: 5, player: 'SombraClutch', team: 'Sombra Tactical', rr: 2285, wr: '57%', tier: 'INMORTAL I', color: '#3ddc84' },
-        { pos: 6, player: 'FuriaAce', team: 'Furia Andina', rr: 2190, wr: '55%', tier: 'ASCENDENTE III', color: '#af52de' },
-      ],
+      clips: [],
+      matches: [],
+      tournaments: [],
+      leaderboard: [],
       voiceRooms: {
-        'Lobby Ranked #1': ['Valkiria_IGL', 'NexoSniper'],
-        'Scrims 5v5': ['PulsoZero', 'SombraClutch', 'FuriaAce'],
+        'Lobby Ranked #1': [],
+        'Scrims 5v5': [],
         'Sala Capitanes': [],
-        'Escenario Finales LATAM': ['Host VANTS'],
+        'Escenario Finales': [],
       },
       messages: {
-        'vants:sala-general': [
-          { id: 'm1', author: 'Valkiria_IGL', color: '#ff1f3d', time: '10:30 am', lines: ['¡Qué día para grindear ranked en la sala!'] },
-          { id: 'm2', author: 'NexoSniper', color: '#5b8cff', time: '10:33 am', lines: ['Ya abrieron inscripciones para el Split 04 de VALORANT ($2,500 USD). ¿Quién arma roster hoy?'] },
-        ],
-        'vants:torneos-activos': [
-          { id: 'mt1', author: 'Host VANTS', color: '#ff1f3d', time: '09:00 am', lines: ['Inscripciones abiertas para Copa VANTS Split 04 y Arena Blitz Trios.'] },
-        ],
-        'vants:anuncios-circuito': [
-          { id: 'ma1', author: 'VANTS Staff', color: '#ff1f3d', time: 'Ayer', lines: ['Plataforma VANTS TRACK activa con Perfil del Jugador, Integraciones y Dashboard operativo.'] },
-        ],
+        'vants:sala-general': [],
+        'vants:torneos-activos': [],
+        'vants:anuncios-circuito': [],
         'vants:clips-jugadas': [],
-        'vants:buscar-equipo-lfg': [
-          { id: 'ml1', author: 'FuriaAce', color: '#af52de', time: '11:05 am', lines: ['[LFG] Buscamos controlador/centinela Inmortal+ para scrims 5v5 hoy a las 20:00 VET.'] },
-        ],
+        'vants:buscar-equipo-lfg': [],
       },
+    };
+  }
+
+  function computeMatchStats(matches) {
+    const list = matches || [];
+    const total = list.length;
+    if (!total) {
+      return { total: 0, wins: 0, losses: 0, wr: '—', wrNum: 0, kd: '—', hs: '—', hsNum: 0, acs: '—', agents: [], weapons: [] };
+    }
+    const wins = list.filter((m) => m.res === 'win').length;
+    const losses = total - wins;
+    const totalKills = list.reduce((a, m) => a + (Number(m.kills) || 0), 0);
+    const totalDeaths = list.reduce((a, m) => a + (Number(m.deaths) || 0), 0);
+    const avgHs = list.reduce((a, m) => a + (Number(m.hsNum) || 0), 0) / total;
+    const avgAcs = list.reduce((a, m) => a + (Number(m.acsNum) || 0), 0) / total;
+
+    const agMap = {};
+    const wpMap = {};
+    list.forEach((m) => {
+      if (m.agent) {
+        agMap[m.agent] ||= { name: m.agent, color: m.color || '#ef233c', n: 0, wins: 0, kills: 0, deaths: 0, acs: 0 };
+        const a = agMap[m.agent];
+        a.n += 1; if (m.res === 'win') a.wins += 1;
+        a.kills += Number(m.kills) || 0; a.deaths += Number(m.deaths) || 0; a.acs += Number(m.acsNum) || 0;
+      }
+      if (m.weapon) {
+        wpMap[m.weapon] ||= { name: m.weapon, n: 0, kills: 0, hs: 0 };
+        const w = wpMap[m.weapon];
+        w.n += 1; w.kills += Number(m.kills) || 0; w.hs += Number(m.hsNum) || 0;
+      }
+    });
+
+    const agents = Object.values(agMap).sort((a, b) => b.n - a.n).map((a) => ({
+      name: a.name,
+      color: a.color,
+      win: `${Math.round((a.wins / a.n) * 100)}%`,
+      kd: a.deaths > 0 ? (a.kills / a.deaths).toFixed(2) : a.kills.toFixed(2),
+      score: Math.round(a.acs / a.n),
+    }));
+    const weapons = Object.values(wpMap).sort((a, b) => b.kills - a.kills).map((w) => ({
+      name: w.name,
+      type: `${w.n} partida${w.n === 1 ? '' : 's'}`,
+      hs: `${Math.round(w.hs / w.n)}% HS`,
+      kills: `${w.kills} kills`,
+    }));
+
+    const wrNum = Math.round((wins / total) * 100);
+    return {
+      total,
+      wins,
+      losses,
+      wr: `${wrNum}%`,
+      wrNum,
+      kd: totalDeaths > 0 ? (totalKills / totalDeaths).toFixed(2) : totalKills.toFixed(2),
+      hs: `${avgHs.toFixed(1)}%`,
+      hsNum: Math.round(avgHs),
+      acs: String(Math.round(avgAcs)),
+      agents,
+      weapons,
     };
   }
 
@@ -241,6 +253,36 @@
       if (c) { c.liked = !c.liked; c.likes = Math.max(0, (c.likes || 0) + (c.liked ? 1 : -1)); }
       persistStaticDb();
       return { clip: c, clips: db.clips };
+    }
+    if (path === '/api/matches/add') {
+      const resType = body.res === 'loss' ? 'loss' : 'win';
+      const kills = Math.max(0, Number(body.kills) || 0);
+      const deaths = Math.max(0, Number(body.deaths) || 0);
+      const hs = Math.max(0, Math.min(100, Number(body.hs) || 0));
+      const acs = Math.max(0, Number(body.acs) || 0);
+      const rrNum = Number(body.rrDelta) || 0;
+      const match = {
+        id: 'mt_' + Date.now().toString(36),
+        res: resType,
+        label: resType === 'win' ? 'Victoria' : 'Derrota',
+        game: String(body.game || 'VALORANT').trim().slice(0, 28),
+        map: String(body.map || 'Mapa').trim().slice(0, 28),
+        score: String(body.score || '0 - 0').trim().slice(0, 16),
+        agent: String(body.agent || 'Jugador').trim().slice(0, 24),
+        weapon: String(body.weapon || '').trim().slice(0, 24),
+        color: resType === 'win' ? '#2dd4bf' : '#ef233c',
+        kills, deaths, hs: `${hs}%`, hsNum: hs,
+        kd: deaths > 0 ? (kills / deaths).toFixed(2) : kills.toFixed(2),
+        avg: String(acs), acsNum: acs,
+        pct: Math.max(10, Math.min(100, Math.round(acs / 3.5))),
+        rr: rrNum >= 0 ? `+${rrNum} RR` : `${rrNum} RR`,
+        season: 'Temporada 4 · Split Actual',
+        date: new Date().toLocaleDateString('es-VE'),
+      };
+      db.matches ||= [];
+      db.matches.unshift(match);
+      persistStaticDb();
+      return { match, matches: db.matches };
     }
     if (path === '/api/tournaments/create') {
       const t = { id: 't_' + Date.now().toString(36), title: String(body.title || '').trim().toUpperCase(), game: body.game || 'VALORANT', platform: 'PC', prize: body.prize || '$500 USD', date: 'Próx. Sáb · 19:00 VET', format: '5v5 · Eliminación directa', slotsMax: Number(body.slotsMax) || 16, image: 'assets/hero-arena.jpg', teams: [] };
@@ -353,6 +395,7 @@
       state.user = d.user || state.user;
       state.games = d.games || [];
       state.clips = d.clips || [];
+      state.matches = d.matches || [];
       state.tournaments = d.tournaments || [];
       state.leaderboard = d.leaderboard || [];
       state.voiceRooms = d.voiceRooms || {};
@@ -367,6 +410,7 @@
       state.user = d.user || state.user;
       state.games = d.games || [];
       state.clips = d.clips || [];
+      state.matches = d.matches || [];
       state.tournaments = d.tournaments || [];
       state.leaderboard = d.leaderboard || [];
       state.voiceRooms = d.voiceRooms || {};
@@ -543,23 +587,23 @@
     </footer>`;
   }
 
-  // ---------- Page 1: Juegos (Exact TRACK Image 1) ----------
+  // ---------- Page 1: Juegos ----------
   function renderGamesPage() {
     const games = state.games.slice();
     if (state.gameSort === 'hours') games.sort((a, b) => b.hours - a.hours);
     return `
     <section class="home-top">
       <div class="container">
-        <h1 class="home-headline">Estadísticas e insights impulsados por millones de partidas</h1>
+        <h1 class="home-headline">Estadísticas e insights reales de tus partidas</h1>
         <div class="home-metrics-bar">
           <div class="home-metrics">
-            <div class="hm-item"><b>240M+</b><span>Jugadores activos</span></div>
+            <div class="hm-item"><b>${state.leaderboard.length}</b><span>Jugadores en ranking</span></div>
             <div class="hm-div"></div>
-            <div class="hm-item"><b>2B+</b><span>Partidas analizadas</span></div>
+            <div class="hm-item"><b>${state.matches.length}</b><span>Partidas registradas</span></div>
             <div class="hm-div"></div>
             <div class="hm-item">
               <div class="compliant-icons"><span>RIOT</span><span>EPIC</span><span>EA</span></div>
-              <span>Anti-Cheat compatible</span>
+              <span>Plataformas compatibles</span>
             </div>
           </div>
           <button class="btn btn-red js-install-pwa">${SVG.win} Descargar VANTS PC</button>
@@ -569,17 +613,17 @@
 
     <main class="container">
       <div class="section-bar">
-        <h2>Todos los juegos <small>${games.length} títulos conectados al Launcher</small></h2>
+        <h2>Todos los juegos <small>${games.length} títulos disponibles</small></h2>
         <div style="display:flex;gap:10px">
-          <button class="btn btn-outline btn-sm js-sort-games">Ordenar: ${state.gameSort === 'popular' ? 'Popularidad' : 'Más jugados'}</button>
-          <button class="btn btn-outline btn-sm" data-page="integrations">Ver integraciones</button>
+          <button class="btn btn-outline btn-sm js-sort-games">Ordenar: ${state.gameSort === 'popular' ? 'Catálogo' : 'Más jugados'}</button>
+          <button class="btn btn-outline btn-sm" data-pseason="integrations">Ver integraciones</button>
         </div>
       </div>
 
       <div class="poster-grid">
         ${games.map((g) => {
           const p = POSTER_ART[g.id] || { art: g.cover, tint: 'none' };
-          const stTxt = g.status === 'installed' ? 'LISTO' : g.status === 'update' ? 'ACTUALIZAR' : `${g.sizeGb} GB`;
+          const stTxt = g.status === 'installed' ? 'LISTO' : 'DISPONIBLE';
           return `
           <button class="poster-card" data-open-game="${g.id}">
             <div class="poster-art">
@@ -591,7 +635,7 @@
             </div>
             <div class="poster-title">
               <b>${esc(g.title)}</b>
-              <span>${g.hours}h</span>
+              <span>${g.hours || 0}h</span>
             </div>
           </button>`;
         }).join('')}
@@ -600,15 +644,16 @@
     ${renderFooter()}`;
   }
 
-  // ---------- Page 2: Tracker & Performance (Exact TRACK Images 2 & 3) ----------
+  // ---------- Page 2: Tracker & Performance (Zero Mock Data) ----------
   function renderTrackerPage() {
     const g = state.games.find((x) => x.id === state.selectedGameId) || state.games[0];
     if (!g) return '';
     const isRunning = state.playingGameId === g.id;
-    const ctaTxt = isRunning ? 'Cerrar juego' : g.status === 'installed' ? 'Jugar ahora' : g.status === 'update' ? `Actualizar (${g.sizeGb} GB)` : `Instalar (${g.sizeGb} GB)`;
+    const ctaTxt = isRunning ? 'Cerrar juego' : g.status === 'installed' ? 'Jugar ahora' : 'Conectar juego';
     const top3 = state.leaderboard.slice(0, 3);
-    const regions = ['LATAM Norte', 'LATAM Sur', 'Norteamérica'];
-    const agents = AGENT_STATS[g.title] || AGENT_STATS.default;
+    const gameMatches = state.matches.filter((m) => m.game === g.title);
+    const st = computeMatchStats(gameMatches);
+    const gameClips = state.clips.filter((c) => c.game === g.title).slice(0, 3);
     const chips = ['Perfil', 'Clasificación', 'Stats en vivo', 'Overlay Agentes', 'Pantalla de carga', 'Post-Partida', 'Armas', 'Mapas', 'Lineups', 'Guías'];
 
     return `
@@ -618,100 +663,97 @@
           <div class="tx-wordmark"><img src="${g.logo}" alt="${esc(g.title)}">${esc(g.title)}</div>
           <form class="tx-white-search" id="tracker-search">
             ${SVG.search}
-            <input id="ts-input" type="text" placeholder="Buscar jugador o agente en ${esc(g.title)}..." autocomplete="off">
+            <input id="ts-input" type="text" placeholder="Buscar jugador en ${esc(g.title)}..." autocomplete="off">
             <button type="submit">Buscar</button>
           </form>
           <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
             <button class="btn ${isRunning ? 'btn-ok' : 'btn-red'}" data-play-game="${g.id}">${isRunning ? '' : SVG.play} ${ctaTxt}</button>
-            <button class="btn btn-outline js-open-clip">Capturar clip</button>
+            <button class="btn btn-outline js-open-match">+ Registrar partida</button>
+            <button class="btn btn-outline js-open-clip">Subir clip</button>
           </div>
           <div class="tx-inline-stats">
-            <span><b>45M+</b> Jugadores</span>
-            <span><b>23M+</b> Partidas analizadas</span>
-            <span><b>${esc(g.ping.split('·')[0].trim())}</b></span>
+            <span><b>${state.leaderboard.length}</b> En ranking</span>
+            <span><b>${gameMatches.length}</b> Partidas registradas</span>
+            <span><b>${g.hours || 0}h</b> Registradas</span>
           </div>
         </div>
 
         <div class="podium-row">
-          ${top3.map((r, i) => `
-            <div class="pod-card p${i + 1}">
-              <span class="pod-rank">#${r.pos}</span>
-              <span class="pod-region">${regions[i] || 'LATAM'}</span>
-              <div class="pod-av" style="background:${r.color}">${esc(r.player.charAt(0).toUpperCase())}</div>
-              <b>${esc(r.player)}</b>
-              <span class="pod-rr">${r.rr} RR</span>
-              <button class="pod-foot" data-inspect-player="${esc(r.player)}">Ver perfil</button>
-            </div>`).join('')}
+          ${top3.length
+            ? top3.map((r, i) => `
+              <div class="pod-card p${i + 1}">
+                <span class="pod-rank">#${r.pos}</span>
+                <span class="pod-region">${esc(r.team || 'Sin equipo')}</span>
+                <div class="pod-av" style="background:${r.color || '#ef233c'}">${esc(r.player.charAt(0).toUpperCase())}</div>
+                <b>${esc(r.player)}</b>
+                <span class="pod-rr">${r.rr} RR</span>
+                <button class="pod-foot" data-inspect-player="${esc(r.player)}">Ver perfil</button>
+              </div>`).join('')
+            : `<div class="empty-box" style="width:100%;max-width:420px;background:rgba(19,21,27,.86)">
+                 <b>Clasificación vacía</b>
+                 <p>Aún no hay jugadores registrados en la tabla Ranked. Agrega jugadores reales desde el Dashboard.</p>
+                 <button class="btn btn-red btn-sm js-open-rank">+ Agregar al ranking</button>
+               </div>`}
         </div>
       </div>
     </section>
 
     <div class="container">
-      <!-- 2-Column Statistics & Training Videos / Clips -->
       <section class="tx-section">
         <div class="two-col">
           <div class="matte-card">
-            <h3>Estadísticas</h3>
-            <p class="matte-sub">Descubre qué agentes destacan en tasa de victoria, K/D y puntuación promedio en ${esc(g.title)}.</p>
-            <table class="stat-table">
-              <thead><tr><th>Agente</th><th>Win%</th><th>KD</th><th>Avg.Score</th></tr></thead>
-              <tbody>
-                ${agents.map((a) => `
-                  <tr>
-                    <td><div class="ag-cell"><span class="ag-badge" style="background:${a.color}">${esc(a.name.charAt(0))}</span>${esc(a.name)}</div></td>
-                    <td>${esc(a.win)}</td>
-                    <td>${esc(a.kd)}</td>
-                    <td>${a.score}</td>
-                  </tr>`).join('')}
-              </tbody>
-            </table>
-            <button class="card-foot-link" data-page="dashboard">Ver estadísticas completas</button>
+            <h3>Estadísticas por Agente · ${esc(g.title)}</h3>
+            <p class="matte-sub">Calculadas automáticamente a partir de tus partidas registradas en ${esc(g.title)}.</p>
+            ${st.agents.length
+              ? `<table class="stat-table">
+                  <thead><tr><th>Agente</th><th>Win%</th><th>KD</th><th>Avg.Score</th></tr></thead>
+                  <tbody>
+                    ${st.agents.map((a) => `
+                      <tr>
+                        <td><div class="ag-cell"><span class="ag-badge" style="background:${a.color}">${esc(a.name.charAt(0).toUpperCase())}</span>${esc(a.name)}</div></td>
+                        <td>${esc(a.win)}</td>
+                        <td>${esc(a.kd)}</td>
+                        <td>${a.score}</td>
+                      </tr>`).join('')}
+                  </tbody>
+                </table>`
+              : `<div class="empty-box">
+                   <b>Sin estadísticas aún</b>
+                   <p>Registra tu primera partida en ${esc(g.title)} para calcular Win%, K/D y puntuación por agente.</p>
+                   <button class="btn btn-outline btn-sm js-open-match">+ Registrar partida</button>
+                 </div>`}
+            <button class="card-foot-link" data-pseason="dashboard">Abrir Dashboard del perfil</button>
           </div>
 
           <div class="matte-card">
-            <h3>Videos de Entrenamiento y Clips</h3>
-            <p class="matte-sub">Domina lineups, jugadas grabadas con VANTS Clipper y estrategias verificadas del circuito.</p>
-            <div style="display:flex;flex-direction:column;gap:8px">
-              ${state.clips.slice(0, 3).map((c) => `
-                <button class="clip-row" data-play-clip="${c.id}">
-                  <div class="clip-thumb-sm"><img src="${c.thumb}" alt="${esc(c.title)}"><span>${SVG.play}</span></div>
-                  <div class="clip-info">
-                    <b>${esc(c.title)}</b>
-                    <div class="tag-line">
-                      <span class="dot-pill"><i style="background:var(--cyan)"></i>${esc(c.game)}</span>
-                      <span class="dot-pill"><i style="background:var(--teal)"></i>${esc(c.tag)}</span>
-                      <span class="dot-pill"><i style="background:var(--red)"></i>${esc(c.duration)}</span>
-                    </div>
-                  </div>
-                </button>`).join('')}
-            </div>
-            <button class="card-foot-link js-open-clip">Grabar o subir nuevo clip</button>
+            <h3>Clips de ${esc(g.title)}</h3>
+            <p class="matte-sub">Jugadas reales guardadas con VANTS Clipper.</p>
+            ${gameClips.length
+              ? `<div style="display:flex;flex-direction:column;gap:8px">
+                  ${gameClips.map((c) => `
+                    <button class="clip-row" data-play-clip="${c.id}">
+                      <div class="clip-thumb-sm"><img src="${c.thumb}" alt="${esc(c.title)}"><span>${SVG.play}</span></div>
+                      <div class="clip-info">
+                        <b>${esc(c.title)}</b>
+                        <div class="tag-line">
+                          <span class="dot-pill"><i style="background:var(--cyan)"></i>${esc(c.game)}</span>
+                          <span class="dot-pill"><i style="background:var(--teal)"></i>${esc(c.tag)}</span>
+                          <span class="dot-pill"><i style="background:var(--red)"></i>${esc(c.duration)}</span>
+                        </div>
+                      </div>
+                    </button>`).join('')}
+                </div>`
+              : `<div class="empty-box">
+                   <b>Sin clips de ${esc(g.title)}</b>
+                   <p>Sube o registra tu primer clip para verlo aquí y en tu pestaña de Clips Destacados.</p>
+                 </div>`}
+            <button class="card-foot-link js-open-clip">Subir nuevo clip</button>
           </div>
         </div>
       </section>
 
-      <!-- The Latest — 3 Tall Editorial Showcase Cards -->
-      <section style="padding-bottom:64px">
-        <div class="latest-head"><b>Lo más reciente</b> Echa un vistazo a las novedades del circuito ahora mismo.</div>
-        <div class="latest-grid">
-          <button class="latest-card" data-page="dashboard">
-            <img src="assets/poster-valorant.jpg" alt="Temporada 04">
-            <div class="latest-cap"><small>Circuito Oficial</small><b>Copa VANTS LATAM · Split 04 abierta</b></div>
-          </button>
-          <button class="latest-card" data-page="integrations">
-            <img src="assets/card-tournament.jpg" alt="Integraciones">
-            <div class="latest-cap"><small>Ecosistema</small><b>Nuevos adaptadores y overlay en vivo</b></div>
-          </button>
-          <button class="latest-card" data-page="community">
-            <img src="assets/hero-arena.jpg" alt="Comunidad">
-            <div class="latest-cap"><small>Salas en vivo</small><b>Scrims 5v5 diarios y salas de voz</b></div>
-          </button>
-        </div>
-      </section>
-
-      <!-- Performance Section (Exact TRACK Image 2) -->
       <section class="perf-wrap">
-        <h2 class="perf-title">Desata tu potencial competitivo con VANTS TRACK</h2>
+        <h2 class="perf-title">Rendimiento real en ${esc(g.title)}</h2>
         <div class="chip-rows">
           ${chips.map((c) => `<button class="subtle-chip ${state.perfTab === c ? 'active' : ''}" data-ptab="${c}">${c}</button>`).join('')}
         </div>
@@ -726,33 +768,15 @@
               <div class="rank-hero">
                 <div class="rank-gem">${SVG.diamond}</div>
                 <div>
-                  <b style="font-size:17px;display:block">${esc(state.user.rank || 'Diamante 3')}</b>
-                  <span style="font-size:12px;color:var(--tx-3)">12W · 8L &nbsp; 60% WR</span>
+                  <b style="font-size:17px;display:block">${esc(state.user.rank || 'Sin clasificar')}</b>
+                  <span style="font-size:12px;color:var(--tx-3)">${st.wins}W · ${st.losses}L &nbsp; ${st.wr} WR</span>
                 </div>
               </div>
               <div class="rank-kv">
-                <div><span>Kills/Death</span><b>2.11</b></div>
-                <div><span>Dmg/Round</span><b>164.2</b></div>
-                <div><span>Headshot %</span><b>30.2%</b></div>
-                <div><span>Combat Score</span><b>268</b></div>
-                <div><span>KAST %</span><b>78.4%</b></div>
-                <div><span>First Bloods</span><b>42</b></div>
-              </div>
-            </div>
-
-            <div class="shots-card">
-              <small>AVG. SHOTS% · ÚLTIMAS 30 PARTIDAS</small>
-              <div class="shots-row">
-                <svg width="78" height="78" viewBox="0 0 36 36">
-                  <circle cx="18" cy="18" r="14" fill="none" stroke="#ffffff" stroke-width="6"/>
-                  <circle cx="18" cy="18" r="14" fill="none" stroke="#ef233c" stroke-width="6" stroke-dasharray="32 56" stroke-dashoffset="22"/>
-                  <circle cx="18" cy="18" r="14" fill="none" stroke="#2dd4bf" stroke-width="6" stroke-dasharray="28 60" stroke-dashoffset="-10"/>
-                </svg>
-                <div class="shots-leg">
-                  <span><b style="color:#2dd4bf">30.1%</b> Head hits</span>
-                  <span><b style="color:#ffffff">50.1%</b> Body hits</span>
-                  <span><b style="color:#ef233c">19.8%</b> Leg hits</span>
-                </div>
+                <div><span>Kills/Death</span><b>${st.kd}</b></div>
+                <div><span>Headshot %</span><b>${st.hs}</b></div>
+                <div><span>Combat Score</span><b>${st.acs}</b></div>
+                <div><span>Partidas</span><b>${st.total}</b></div>
               </div>
             </div>
           </div>
@@ -761,37 +785,38 @@
             <div class="match-summary">
               <div>
                 <div class="ms-metrics">
-                  <div><b>11W 8L</b><small>Últimas 20</small></div>
-                  <div><b>58%</b><small>Winrate</small></div>
-                  <div><b>1.28</b><small>K/D</small></div>
-                  <div><b>322.2</b><small>Avg. Score</small></div>
+                  <div><b>${st.wins}W ${st.losses}L</b><small>Registradas</small></div>
+                  <div><b>${st.wr}</b><small>Winrate</small></div>
+                  <div><b>${st.kd}</b><small>K/D</small></div>
+                  <div><b>${st.acs}</b><small>Avg. Score</small></div>
                 </div>
-                <div class="ms-bar"><i></i></div>
-              </div>
-              <div class="ms-agents">
-                <span class="ms-ag" style="background:#14c6d4">J</span>
-                <span class="ms-ag" style="background:#7c3aed">C</span>
-                <span class="ms-ag" style="background:#ef233c">R</span>
+                <div class="ms-bar"><i style="width:${st.wrNum}%"></i></div>
               </div>
             </div>
 
             <div class="match-list">
-              ${MATCHES.map((m) => `
-                <div class="match-row">
-                  <div class="m-av" style="background:${m.color}">${m.agent}</div>
-                  <div class="m-res ${m.res}"><b>${m.label}</b><small>${m.score}</small></div>
-                  <div>
-                    <div class="m-stats-top">
-                      <div><b>${m.kills}</b><span>Kills</span></div>
-                      <div><b>${m.hs}</b><span>Headshot</span></div>
-                      <div><b>${m.kd}</b><span>KD</span></div>
-                      <div><b>${m.avg}</b><span>Avg. Score</span></div>
+              ${gameMatches.length
+                ? gameMatches.map((m) => `
+                  <div class="match-row">
+                    <div class="m-av" style="background:${m.color}">${esc((m.agent || 'J').charAt(0).toUpperCase())}</div>
+                    <div class="m-res ${m.res}"><b>${m.label}</b><small>${esc(m.map)} · ${esc(m.score)}</small></div>
+                    <div>
+                      <div class="m-stats-top">
+                        <div><b>${m.kills}</b><span>Kills</span></div>
+                        <div><b>${m.hs}</b><span>Headshot</span></div>
+                        <div><b>${m.kd}</b><span>KD</span></div>
+                        <div><b>${m.avg}</b><span>Avg. Score</span></div>
+                      </div>
+                      <div class="m-thin-bar">
+                        <div class="${m.res === 'win' ? 'pos' : 'neg'}" style="width:${m.pct}%"></div>
+                      </div>
                     </div>
-                    <div class="m-thin-bar">
-                      <div class="${m.res === 'win' ? 'pos' : 'neg'}" style="width:${m.pct}%"></div>
-                    </div>
-                  </div>
-                </div>`).join('')}
+                  </div>`).join('')
+                : `<div class="empty-box" style="margin:12px 0">
+                     <b>Sin partidas registradas en ${esc(g.title)}</b>
+                     <p>Registra tus partidas reales para construir tu historial y métricas automáticamente.</p>
+                     <button class="btn btn-red btn-sm js-open-match">+ Registrar partida</button>
+                   </div>`}
             </div>
           </div>
         </div>
@@ -805,104 +830,73 @@
     ${renderFooter()}`;
   }
 
-  // ---------- Page: Perfil del Jugador ----------
-  const WEAPONS = [
-    { name: 'Vandal', type: 'Rifle principal', hs: '36.4% HS', kills: '1,482 kills' },
-    { name: 'Phantom', type: 'Rifle silenciado', hs: '31.2% HS', kills: '964 kills' },
-    { name: 'Operator', type: 'Francotirador', hs: '18.5% HS', kills: '412 kills' },
-    { name: 'Sheriff', type: 'Pistola táctica', hs: '52.8% HS', kills: '338 kills' },
-  ];
-
-  const PROFILE_MATCHES = [
-    { res: 'win', label: 'Victoria', map: 'Ascent', score: '13 - 8', agent: 'J', color: '#14c6d4', kills: 24, hs: '55%', kd: '1.84', avg: '322.2', pct: 84, rr: '+24 RR' },
-    { res: 'win', label: 'Victoria', map: 'Bind', score: '13 - 10', agent: 'C', color: '#7cff3a', kills: 21, hs: '48%', kd: '1.42', avg: '286.4', pct: 74, rr: '+19 RR' },
-    { res: 'loss', label: 'Derrota', map: 'Haven', score: '9 - 13', agent: 'R', color: '#ef233c', kills: 16, hs: '41%', kd: '0.94', avg: '214.0', pct: 46, rr: '-14 RR' },
-    { res: 'win', label: 'Victoria', map: 'Split', score: '13 - 4', agent: 'O', color: '#f5a623', kills: 19, hs: '62%', kd: '2.11', avg: '341.8', pct: 91, rr: '+27 RR' },
-    { res: 'win', label: 'Victoria', map: 'Lotus', score: '13 - 11', agent: 'J', color: '#14c6d4', kills: 26, hs: '44%', kd: '1.63', avg: '308.5', pct: 80, rr: '+22 RR' },
-    { res: 'loss', label: 'Derrota', map: 'Sunset', score: '10 - 13', agent: 'S', color: '#a855f7', kills: 14, hs: '39%', kd: '0.88', avg: '198.2', pct: 42, rr: '-16 RR' },
-  ];
-
-  const SEASON_HISTORY = [
-    { id: 's4', name: 'Temporada 4 · Split Actual', rank: 'Radiante · 2480 RR', record: '98W - 54L', wr: '64.2%', kd: '1.48', acs: '274' },
-    { id: 's3', name: 'Temporada 3 · Split 02', rank: 'Inmortal III · 2310 RR', record: '86W - 55L', wr: '61.0%', kd: '1.41', acs: '261' },
-    { id: 's2', name: 'Temporada 2 · Split 01', rank: 'Inmortal II · 2040 RR', record: '74W - 49L', wr: '60.2%', kd: '1.36', acs: '249' },
-    { id: 's1', name: 'Temporada 1 · Lanzamiento', rank: 'Diamante III · 1780 RR', record: '62W - 40L', wr: '60.8%', kd: '1.31', acs: '238' },
-  ];
-
-  const CAREER_MATCHES = [
-    { res: 'win', label: 'Victoria', game: 'VALORANT', map: 'Ascent', score: '13 - 8', agent: 'J', color: '#14c6d4', kills: 24, hs: '55%', kd: '1.84', avg: '322.2', pct: 84, rr: '+24 RR' },
-    { res: 'win', label: 'Victoria', game: 'Apex Legends', map: 'World\'s Edge', score: '#1 · Squad', agent: 'H', color: '#7c3aed', kills: 11, hs: '38%', kd: '3.67', avg: '2,480 DMG', pct: 92, rr: '+185 LP' },
-    { res: 'win', label: 'Victoria', game: 'VALORANT', map: 'Bind', score: '13 - 10', agent: 'C', color: '#7cff3a', kills: 21, hs: '48%', kd: '1.42', avg: '286.4', pct: 74, rr: '+19 RR' },
-    { res: 'loss', label: 'Derrota', game: 'VALORANT', map: 'Haven', score: '9 - 13', agent: 'R', color: '#ef233c', kills: 16, hs: '41%', kd: '0.94', avg: '214.0', pct: 46, rr: '-14 RR' },
-    { res: 'win', label: 'Victoria', game: 'Fortnite', map: 'Ranked Zero Build', score: '#1 · Crown', agent: 'F', color: '#3b82f6', kills: 9, hs: '44%', kd: '4.50', avg: '1,910 DMG', pct: 88, rr: '+34%' },
-    { res: 'win', label: 'Victoria', game: 'VALORANT', map: 'Split', score: '13 - 4', agent: 'O', color: '#f5a623', kills: 19, hs: '62%', kd: '2.11', avg: '341.8', pct: 91, rr: '+27 RR' },
-    { res: 'loss', label: 'Derrota', game: 'Apex Legends', map: 'Storm Point', score: '#6 · Trios', agent: 'W', color: '#ef233c', kills: 4, hs: '29%', kd: '1.00', avg: '940 DMG', pct: 38, rr: '-20 LP' },
-    { res: 'win', label: 'Victoria', game: 'VALORANT', map: 'Lotus', score: '13 - 11', agent: 'J', color: '#14c6d4', kills: 26, hs: '44%', kd: '1.63', avg: '308.5', pct: 80, rr: '+22 RR' },
-  ];
-
-  const TOURNEY_HISTORY = [
-    { name: 'Copa VANTS Split 04 · LATAM', game: 'VALORANT', place: '1er Lugar', prize: '$1,500 USD', badge: 'gold', date: 'Nov 2026' },
-    { name: 'Liga VANTS Norte · Playoffs S3', game: 'VALORANT', place: '2do Lugar', prize: '$950 USD', badge: 'teal', date: 'Sep 2026' },
-    { name: 'Invitational Caracas 5v5', game: 'VALORANT', place: 'Campeón · MVP', prize: '$1,200 USD', badge: 'gold', date: 'Jul 2026' },
-    { name: 'Arena Blitz Open Cup', game: 'Apex Legends', place: 'Top 3', prize: '$600 USD', badge: 'red', date: 'May 2026' },
-  ];
-
+  // ---------- Page: Perfil del Jugador (100% Datos Reales) ----------
   function renderProfilePage() {
     const vp = state.viewedPlayer;
     const isMe = !vp;
+    const allMatches = state.matches || [];
+    const st = computeMatchStats(allMatches);
+    const lbEntry = state.leaderboard.find((r) => r.player === (isMe ? state.user.handle : vp.player));
+
     const p = isMe
       ? {
-          handle: state.user.handle || 'Jhoan_VANTS',
+          handle: state.user.handle || 'Jugador',
           tag: state.user.tag || '#VANTS',
-          rank: state.user.rank || 'Radiante · 2480 RR',
-          peakRank: state.user.peakRank || 'Radiante · Top 500 LATAM',
-          team: state.user.team || 'VANTS Elite VE',
-          region: state.user.region || 'Venezuela · LATAM',
-          mainRole: state.user.mainRole || 'Duelista / IGL',
-          bio: state.user.bio || 'Jugador competitivo del circuito VANTS LATAM. Scrims diarios 5v5 y torneos oficiales.',
+          rank: state.user.rank || 'Sin clasificar',
+          peakRank: state.user.peakRank || 'Sin registro',
+          team: state.user.team || 'Sin equipo',
+          region: state.user.region || 'Sin definir',
+          mainRole: state.user.mainRole || 'Sin rol',
+          bio: state.user.bio || 'Completa tu perfil competitivo desde Editar perfil.',
           avatar: state.user.avatar,
           color: state.user.color || '#ef233c',
-          wr: '64.2%',
-          kd: '1.48',
-          hs: '32.4%',
-          acs: '274',
-          rrPct: 84,
+          wr: st.wr,
+          kd: st.kd,
+          hs: st.hs,
+          acs: st.acs,
+          rrPct: st.wrNum,
         }
       : {
           handle: vp.player,
-          tag: '#LATAM',
-          rank: `${vp.tier} · ${vp.rr} RR`,
-          peakRank: `${vp.tier} · Top ${vp.pos} LATAM`,
-          team: vp.team,
-          region: 'LATAM Circuito',
-          mainRole: 'Competidor Pro',
-          bio: `Jugador del circuito oficial VANTS LATAM en ${vp.team}. Posición #${vp.pos} en la tabla Ranked actual.`,
+          tag: '#VANTS',
+          rank: `${vp.tier || 'Ranked'} · ${vp.rr} RR`,
+          peakRank: `#${vp.pos} en clasificación`,
+          team: vp.team || 'Sin equipo',
+          region: 'Circuito VANTS',
+          mainRole: 'Competidor',
+          bio: `Jugador registrado en la tabla Ranked (#${vp.pos}).`,
           avatar: null,
           color: vp.color || '#ef233c',
-          wr: vp.wr || '62%',
-          kd: '1.52',
-          hs: '34.1%',
-          acs: '281',
-          rrPct: Math.min(98, Math.round((vp.rr / 2800) * 100)),
+          wr: vp.wr || '—',
+          kd: '—',
+          hs: '—',
+          acs: '—',
+          rrPct: Math.min(100, Math.round(((Number(vp.rr) || 0) / 3000) * 100)),
         };
 
     const season = state.profileSeason || 's4';
-    const filteredMatches = PROFILE_MATCHES.filter((m) => state.profileMatchFilter === 'all' || m.res === state.profileMatchFilter);
-    const filteredCareer = CAREER_MATCHES.filter((m) => state.profileMatchFilter === 'all' || m.res === state.profileMatchFilter);
+    const filteredMatches = allMatches.filter((m) => state.profileMatchFilter === 'all' || m.res === state.profileMatchFilter);
     const totalHours = state.games.reduce((a, g) => a + Number(g.hours || 0), 0).toFixed(1);
-    const playerClips = state.clips.slice(0, 3);
-    const agents = AGENT_STATS.VALORANT;
-    const lbPos = state.leaderboard.find((r) => r.player === p.handle)?.pos || (vp ? vp.pos : 4);
+    const lbPos = lbEntry ? `#${lbEntry.pos}` : '—';
+    const totalPrize = state.tournaments.reduce((a, t) => {
+      const m = String(t.prize || '').replace(/,/g, '').match(/(\d+)/);
+      return a + (m ? Number(m[1]) : 0);
+    }, 0);
+    const totalTeams = state.tournaments.reduce((a, t) => a + (t.teams ? t.teams.length : 0), 0);
 
     let tabBody = '';
 
     if (season === 's4') {
+      const headPct = st.total ? st.hsNum : 0;
+      const bodyPct = st.total ? Math.max(0, Math.round((100 - headPct) * 0.72)) : 0;
+      const legPct = st.total ? Math.max(0, 100 - headPct - bodyPct) : 0;
+
       tabBody = `
       <div class="kpi-row" style="margin-bottom:0">
-        <div class="kpi-box"><small>Winrate · Split 04</small><b>${esc(p.wr)}</b><span>Top 4% LATAM</span></div>
-        <div class="kpi-box"><small>K/D Ratio</small><b>${esc(p.kd)}</b><span>Últimas 30 partidas</span></div>
-        <div class="kpi-box"><small>Headshot %</small><b>${esc(p.hs)}</b><span>Precisión verificada</span></div>
-        <div class="kpi-box"><small>Avg. Combat Score</small><b>${esc(p.acs)}</b><span>Impacto por ronda</span></div>
+        <div class="kpi-box"><small>Winrate · Split 04</small><b>${esc(p.wr)}</b><span>${st.total ? `${st.wins}W · ${st.losses}L` : 'Sin partidas registradas'}</span></div>
+        <div class="kpi-box"><small>K/D Ratio</small><b>${esc(p.kd)}</b><span>${st.total ? `${st.total} partidas` : 'Registra tu primera partida'}</span></div>
+        <div class="kpi-box"><small>Headshot %</small><b>${esc(p.hs)}</b><span>${st.total ? 'Promedio registrado' : 'Sin datos aún'}</span></div>
+        <div class="kpi-box"><small>Avg. Combat Score</small><b>${esc(p.acs)}</b><span>${st.total ? 'Impacto por partida' : 'Sin datos aún'}</span></div>
       </div>
 
       <div class="prof-grid">
@@ -916,51 +910,56 @@
               <div class="rank-gem">${SVG.diamond}</div>
               <div>
                 <b style="font-size:18px;display:block">${esc(p.rank)}</b>
-                <span style="font-size:12px;color:var(--tx-3)">Progreso hacia siguiente división</span>
+                <span style="font-size:12px;color:var(--tx-3)">${st.total ? `${st.wins} victorias · ${st.losses} derrotas` : 'Sin partidas registradas'}</span>
               </div>
             </div>
             <div class="rr-track"><div class="rr-fill" style="width:${p.rrPct}%"></div></div>
             <div class="rank-kv">
-              <div><span>Dmg/Ronda</span><b>164.2</b></div>
-              <div><span>KAST %</span><b>78.4%</b></div>
-              <div><span>First Bloods</span><b>48</b></div>
-              <div><span>Clutches</span><b>19</b></div>
+              <div><span>Partidas</span><b>${st.total}</b></div>
+              <div><span>Victorias</span><b>${st.wins}</b></div>
+              <div><span>Derrotas</span><b>${st.losses}</b></div>
+              <div><span>Ranking</span><b>${lbPos}</b></div>
             </div>
           </div>
 
           <div class="shots-card" style="margin-top:0">
-            <small>AVG. SHOTS% · ÚLTIMAS 30 PARTIDAS</small>
+            <small>PRECISIÓN DE DISPAROS · PARTIDAS REGISTRADAS</small>
             <div class="shots-row">
               <svg width="78" height="78" viewBox="0 0 36 36">
-                <circle cx="18" cy="18" r="14" fill="none" stroke="#ffffff" stroke-width="6"/>
-                <circle cx="18" cy="18" r="14" fill="none" stroke="#ef233c" stroke-width="6" stroke-dasharray="30 58" stroke-dashoffset="22"/>
-                <circle cx="18" cy="18" r="14" fill="none" stroke="#2dd4bf" stroke-width="6" stroke-dasharray="30 58" stroke-dashoffset="-8"/>
+                <circle cx="18" cy="18" r="14" fill="none" stroke="#262933" stroke-width="6"/>
+                ${st.total ? `
+                  <circle cx="18" cy="18" r="14" fill="none" stroke="#ffffff" stroke-width="6"/>
+                  <circle cx="18" cy="18" r="14" fill="none" stroke="#ef233c" stroke-width="6" stroke-dasharray="${Math.round(legPct * 0.88)} 88" stroke-dashoffset="22"/>
+                  <circle cx="18" cy="18" r="14" fill="none" stroke="#2dd4bf" stroke-width="6" stroke-dasharray="${Math.round(headPct * 0.88)} 88" stroke-dashoffset="-8"/>
+                ` : ''}
               </svg>
               <div class="shots-leg">
-                <span><b style="color:#2dd4bf">${esc(p.hs)}</b> Head hits</span>
-                <span><b style="color:#ffffff">48.8%</b> Body hits</span>
-                <span><b style="color:#ef233c">18.8%</b> Leg hits</span>
+                <span><b style="color:#2dd4bf">${st.total ? `${headPct}%` : '—'}</b> Head hits</span>
+                <span><b style="color:#ffffff">${st.total ? `${bodyPct}%` : '—'}</b> Body hits</span>
+                <span><b style="color:#ef233c">${st.total ? `${legPct}%` : '—'}</b> Leg hits</span>
               </div>
             </div>
           </div>
 
           <div class="matte-card">
             <h3>Armas Principales</h3>
-            <div>
-              ${WEAPONS.map((w) => `
-                <div class="weapon-row">
-                  <div><b>${esc(w.name)}</b><small>${esc(w.type)}</small></div>
-                  <div class="weapon-stats"><span>${esc(w.hs)}</span>${esc(w.kills)}</div>
-                </div>`).join('')}
-            </div>
+            ${st.weapons.length
+              ? `<div>
+                  ${st.weapons.map((w) => `
+                    <div class="weapon-row">
+                      <div><b>${esc(w.name)}</b><small>${esc(w.type)}</small></div>
+                      <div class="weapon-stats"><span>${esc(w.hs)}</span>${esc(w.kills)}</div>
+                    </div>`).join('')}
+                </div>`
+              : `<div class="empty-box"><b>Sin armas registradas</b><p>Al registrar una partida podrás indicar tu arma principal para ver estadísticas reales aquí.</p></div>`}
           </div>
 
           <div class="matte-card">
-            <h3>Insignias y Logros</h3>
+            <h3>Resumen de Cuenta</h3>
             <div class="ach-grid">
-              <div class="ach-item"><small>VERIFICADO</small><b>Anti-Cheat OK</b></div>
-              <div class="ach-item"><small>CIRCUITO</small><b>Split 04 LATAM</b></div>
-              <div class="ach-item"><small>CLIPPER</small><b>${state.clips.length} Clips 60FPS</b></div>
+              <div class="ach-item"><small>INTEGRACIONES</small><b>${state.installedInts.size} activas</b></div>
+              <div class="ach-item"><small>PARTIDAS</small><b>${st.total} registradas</b></div>
+              <div class="ach-item"><small>CLIPPER</small><b>${state.clips.length} clips</b></div>
               <div class="ach-item"><small>EQUIPO</small><b>${esc(p.team)}</b></div>
             </div>
           </div>
@@ -971,60 +970,69 @@
             <div class="match-filter-bar">
               <div>
                 <h3>Historial de Partidas · Temporada 4</h3>
-                <p class="matte-sub" style="margin-top:4px">Rendimiento del Split actual verificado por el adaptador de partidas</p>
+                <p class="matte-sub" style="margin-top:4px">Solo partidas reales registradas en tu cuenta</p>
               </div>
               <div class="mf-pills">
                 <button class="subtle-chip ${state.profileMatchFilter === 'all' ? 'active' : ''}" data-mfilter="all">Todas</button>
                 <button class="subtle-chip ${state.profileMatchFilter === 'win' ? 'active' : ''}" data-mfilter="win">Victorias</button>
                 <button class="subtle-chip ${state.profileMatchFilter === 'loss' ? 'active' : ''}" data-mfilter="loss">Derrotas</button>
+                <button class="btn btn-red btn-sm js-open-match">+ Registrar</button>
               </div>
             </div>
 
             <div class="match-list" style="border:0;padding:0">
-              ${filteredMatches.map((m) => `
-                <div class="match-row">
-                  <div class="m-av" style="background:${m.color}">${m.agent}</div>
-                  <div class="m-res ${m.res}"><b>${m.label}</b><small>${esc(m.map)} · ${m.score}</small></div>
-                  <div>
-                    <div class="m-stats-top">
-                      <div><b>${m.kills}</b><span>Kills</span></div>
-                      <div><b>${m.hs}</b><span>HS</span></div>
-                      <div><b>${m.kd}</b><span>KD</span></div>
-                      <div><b>${m.avg}</b><span>ACS</span></div>
-                      <div style="margin-left:auto"><b style="color:${m.res === 'win' ? 'var(--teal)' : '#ff6b7d'}">${m.rr}</b><span>Cambio</span></div>
+              ${filteredMatches.length
+                ? filteredMatches.map((m) => `
+                  <div class="match-row">
+                    <div class="m-av" style="background:${m.color}">${esc((m.agent || 'J').charAt(0).toUpperCase())}</div>
+                    <div class="m-res ${m.res}"><b>${m.label}</b><small>${esc(m.map)} · ${esc(m.score)}</small></div>
+                    <div>
+                      <div class="m-stats-top">
+                        <div><b>${m.kills}</b><span>Kills</span></div>
+                        <div><b>${m.hs}</b><span>HS</span></div>
+                        <div><b>${m.kd}</b><span>KD</span></div>
+                        <div><b>${m.avg}</b><span>ACS</span></div>
+                        <div style="margin-left:auto"><b style="color:${m.res === 'win' ? 'var(--teal)' : '#ff6b7d'}">${esc(m.rr)}</b><span>Cambio</span></div>
+                      </div>
+                      <div class="m-thin-bar">
+                        <div class="${m.res === 'win' ? 'pos' : 'neg'}" style="width:${m.pct}%"></div>
+                      </div>
                     </div>
-                    <div class="m-thin-bar">
-                      <div class="${m.res === 'win' ? 'pos' : 'neg'}" style="width:${m.pct}%"></div>
-                    </div>
-                  </div>
-                </div>`).join('')}
+                  </div>`).join('')
+                : `<div class="empty-box">
+                     <b>Aún no hay partidas registradas</b>
+                     <p>Registra una partida real para comenzar a calcular tu Winrate, K/D, Headshot %, ACS y agentes.</p>
+                     <button class="btn btn-red btn-sm js-open-match">+ Registrar primera partida</button>
+                   </div>`}
             </div>
           </div>
 
           <div class="matte-card">
             <h3>Agentes Más Jugados</h3>
-            <table class="stat-table">
-              <thead><tr><th>Agente</th><th>Win%</th><th>KD</th><th>ACS</th></tr></thead>
-              <tbody>
-                ${agents.map((a) => `
-                  <tr>
-                    <td><div class="ag-cell"><span class="ag-badge" style="background:${a.color}">${esc(a.name.charAt(0))}</span>${esc(a.name)}</div></td>
-                    <td>${esc(a.win)}</td>
-                    <td>${esc(a.kd)}</td>
-                    <td>${a.score}</td>
-                  </tr>`).join('')}
-              </tbody>
-            </table>
+            ${st.agents.length
+              ? `<table class="stat-table">
+                  <thead><tr><th>Agente</th><th>Win%</th><th>KD</th><th>ACS</th></tr></thead>
+                  <tbody>
+                    ${st.agents.map((a) => `
+                      <tr>
+                        <td><div class="ag-cell"><span class="ag-badge" style="background:${a.color}">${esc(a.name.charAt(0).toUpperCase())}</span>${esc(a.name)}</div></td>
+                        <td>${esc(a.win)}</td>
+                        <td>${esc(a.kd)}</td>
+                        <td>${a.score}</td>
+                      </tr>`).join('')}
+                  </tbody>
+                </table>`
+              : `<div class="empty-box"><b>Sin datos de agentes</b><p>Tus agentes aparecerán aquí automáticamente al registrar partidas.</p></div>`}
           </div>
         </div>
       </div>`;
     } else if (season === 'overall') {
       tabBody = `
       <div class="kpi-row" style="margin-bottom:0">
-        <div class="kpi-box"><small>Partidas Totales</small><b>518</b><span>4 temporadas registradas</span></div>
-        <div class="kpi-box"><small>Winrate Global</small><b>61.8%</b><span>320 victorias · 198 derrotas</span></div>
-        <div class="kpi-box"><small>K/D de Carrera</small><b>1.41</b><span>Promedio multi-juego</span></div>
-        <div class="kpi-box"><small>Horas Registradas</small><b>${totalHours} h</b><span>Sincronizadas en Launcher</span></div>
+        <div class="kpi-box"><small>Partidas Totales</small><b>${st.total}</b><span>${st.total ? 'Historial acumulado' : 'Sin partidas registradas'}</span></div>
+        <div class="kpi-box"><small>Winrate Global</small><b>${st.wr}</b><span>${st.wins} victorias · ${st.losses} derrotas</span></div>
+        <div class="kpi-box"><small>K/D de Carrera</small><b>${st.kd}</b><span>Promedio real multi-juego</span></div>
+        <div class="kpi-box"><small>Horas Registradas</small><b>${totalHours} h</b><span>Desde el Launcher</span></div>
       </div>
 
       <div class="prof-grid">
@@ -1034,19 +1042,18 @@
               <h3>Trayectoria por Temporada</h3>
               <span class="prof-pill">GLOBAL</span>
             </div>
-            <div>
-              ${SEASON_HISTORY.map((s) => `
-                <div class="season-row">
-                  <div>
-                    <b>${esc(s.name)}</b>
-                    <small>${esc(s.rank)} · ${esc(s.record)}</small>
-                  </div>
-                  <div class="weapon-stats">
-                    <span>${esc(s.wr)} WR</span>
-                    KD ${esc(s.kd)} · ACS ${esc(s.acs)}
-                  </div>
-                </div>`).join('')}
-            </div>
+            ${st.total
+              ? `<div class="season-row">
+                   <div>
+                     <b>Temporada 4 · Split Actual</b>
+                     <small>${esc(p.rank)} · ${st.wins}W - ${st.losses}L</small>
+                   </div>
+                   <div class="weapon-stats">
+                     <span>${st.wr} WR</span>
+                     KD ${st.kd} · ACS ${st.acs}
+                   </div>
+                 </div>`
+              : `<div class="empty-box"><b>Sin temporadas registradas</b><p>Tu historial por temporada se completará conforme registres partidas reales.</p></div>`}
           </div>
 
           <div class="matte-card">
@@ -1056,7 +1063,7 @@
                 <div class="game-hist-row">
                   <div>
                     <b>${esc(g.title)}</b>
-                    <small>${g.hours || 0} h · ${g.status === 'installed' ? 'Instalado' : 'Disponible'}</small>
+                    <small>${g.hours || 0} h · ${g.status === 'installed' ? 'Conectado' : 'Disponible'}</small>
                   </div>
                   <button class="btn btn-outline btn-sm" data-open-game="${g.id}">Ver Tracker</button>
                 </div>`).join('')}
@@ -1069,57 +1076,64 @@
             <div class="match-filter-bar">
               <div>
                 <h3>Historial General Multi-Juego</h3>
-                <p class="matte-sub" style="margin-top:4px">Registro consolidado de partidas en todos los títulos conectados a VANTS</p>
+                <p class="matte-sub" style="margin-top:4px">Registro consolidado de tus partidas en todos los juegos</p>
               </div>
               <div class="mf-pills">
                 <button class="subtle-chip ${state.profileMatchFilter === 'all' ? 'active' : ''}" data-mfilter="all">Todas</button>
                 <button class="subtle-chip ${state.profileMatchFilter === 'win' ? 'active' : ''}" data-mfilter="win">Victorias</button>
                 <button class="subtle-chip ${state.profileMatchFilter === 'loss' ? 'active' : ''}" data-mfilter="loss">Derrotas</button>
+                <button class="btn btn-red btn-sm js-open-match">+ Registrar</button>
               </div>
             </div>
 
             <div class="match-list" style="border:0;padding:0">
-              ${filteredCareer.map((m) => `
-                <div class="match-row">
-                  <div class="m-av" style="background:${m.color}">${m.agent}</div>
-                  <div class="m-res ${m.res}"><b>${m.label}</b><small>${esc(m.game)} · ${esc(m.map)} (${m.score})</small></div>
-                  <div>
-                    <div class="m-stats-top">
-                      <div><b>${m.kills}</b><span>Kills</span></div>
-                      <div><b>${m.hs}</b><span>HS</span></div>
-                      <div><b>${m.kd}</b><span>KD</span></div>
-                      <div><b>${m.avg}</b><span>Impacto</span></div>
-                      <div style="margin-left:auto"><b style="color:${m.res === 'win' ? 'var(--teal)' : '#ff6b7d'}">${m.rr}</b><span>Progreso</span></div>
+              ${filteredMatches.length
+                ? filteredMatches.map((m) => `
+                  <div class="match-row">
+                    <div class="m-av" style="background:${m.color}">${esc((m.agent || 'J').charAt(0).toUpperCase())}</div>
+                    <div class="m-res ${m.res}"><b>${m.label}</b><small>${esc(m.game)} · ${esc(m.map)} (${esc(m.score)})</small></div>
+                    <div>
+                      <div class="m-stats-top">
+                        <div><b>${m.kills}</b><span>Kills</span></div>
+                        <div><b>${m.hs}</b><span>HS</span></div>
+                        <div><b>${m.kd}</b><span>KD</span></div>
+                        <div><b>${m.avg}</b><span>ACS</span></div>
+                        <div style="margin-left:auto"><b style="color:${m.res === 'win' ? 'var(--teal)' : '#ff6b7d'}">${esc(m.rr)}</b><span>Cambio</span></div>
+                      </div>
+                      <div class="m-thin-bar">
+                        <div class="${m.res === 'win' ? 'pos' : 'neg'}" style="width:${m.pct}%"></div>
+                      </div>
                     </div>
-                    <div class="m-thin-bar">
-                      <div class="${m.res === 'win' ? 'pos' : 'neg'}" style="width:${m.pct}%"></div>
-                    </div>
-                  </div>
-                </div>`).join('')}
+                  </div>`).join('')
+                : `<div class="empty-box">
+                     <b>Historial general vacío</b>
+                     <p>Todavía no tienes partidas guardadas. Agrega tu primera partida real para verla aquí.</p>
+                     <button class="btn btn-red btn-sm js-open-match">+ Registrar partida</button>
+                   </div>`}
             </div>
           </div>
         </div>
       </div>`;
-    } else {
+    } else if (season === 'comp') {
       tabBody = `
       <div class="kpi-row" style="margin-bottom:0">
-        <div class="kpi-box"><small>Torneos Abiertos</small><b>${state.tournaments.length}</b><span>Circuito VANTS Split 04</span></div>
-        <div class="kpi-box"><small>Títulos Ganados</small><b>3</b><span>Circuito Oficial LATAM</span></div>
-        <div class="kpi-box"><small>Premios Acumulados</small><b>$4,250</b><span>USD verificados</span></div>
-        <div class="kpi-box"><small>Posición Circuito</small><b>#${lbPos}</b><span>Tabla Ranked LATAM</span></div>
+        <div class="kpi-box"><small>Torneos Abiertos</small><b>${state.tournaments.length}</b><span>Creados en plataforma</span></div>
+        <div class="kpi-box"><small>Equipos Inscritos</small><b>${totalTeams}</b><span>En torneos activos</span></div>
+        <div class="kpi-box"><small>Bolsa en Juego</small><b>$${totalPrize.toLocaleString('en-US')}</b><span>Suma de torneos activos</span></div>
+        <div class="kpi-box"><small>Posición Ranking</small><b>${lbPos}</b><span>Tabla Ranked actual</span></div>
       </div>
 
       <div class="prof-grid">
         <div class="prof-col">
           <div class="matte-card">
             <div style="display:flex;justify-content:space-between;align-items:center">
-              <h3>Escuadra Oficial</h3>
-              <span class="prof-pill red">ACTIVA</span>
+              <h3>Escuadra del Jugador</h3>
+              <span class="prof-pill">${esc(p.team)}</span>
             </div>
             <div class="rank-kv" style="margin-top:4px">
               <div><span>Equipo</span><b>${esc(p.team)}</b></div>
               <div><span>Rol</span><b>${esc(p.mainRole)}</b></div>
-              <div><span>Anti-Cheat</span><b style="color:var(--teal)">Verificado</b></div>
+              <div><span>Rango</span><b>${esc(p.rank)}</b></div>
               <div><span>Región</span><b>${esc(p.region)}</b></div>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
@@ -1130,19 +1144,10 @@
           </div>
 
           <div class="matte-card">
-            <h3>Palmarés Reciente</h3>
-            <div>
-              ${TOURNEY_HISTORY.map((th) => `
-                <div class="season-row">
-                  <div>
-                    <b>${esc(th.name)}</b>
-                    <small>${esc(th.game)} · ${esc(th.date)}</small>
-                  </div>
-                  <div class="weapon-stats">
-                    <span class="t-badge ${th.badge}">${esc(th.place)}</span>
-                    <div style="margin-top:4px">${esc(th.prize)}</div>
-                  </div>
-                </div>`).join('')}
+            <h3>Palmarés</h3>
+            <div class="empty-box">
+              <b>Sin torneos finalizados</b>
+              <p>Los resultados oficiales de los torneos en los que participes aparecerán registrados aquí.</p>
             </div>
           </div>
         </div>
@@ -1152,53 +1157,62 @@
             <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
               <div>
                 <h3>Torneos VANTS Abiertos</h3>
-                <p class="matte-sub" style="margin-top:4px">Inscribe a ${esc(p.team)} en vivo y sincroniza brackets con el servidor</p>
+                <p class="matte-sub" style="margin-top:4px">Torneos creados y activos en tu instancia</p>
               </div>
-              <button class="btn btn-outline btn-sm" data-pseason="dashboard">Gestionar todos</button>
+              <button class="btn btn-red btn-sm js-open-create-t">+ Crear Torneo</button>
             </div>
 
-            <div style="display:flex;flex-direction:column;gap:12px">
-              ${state.tournaments.map((t) => `
-                <div class="tourney-card">
-                  <div>
-                    <b style="font-size:15px;color:#fff;display:block">${esc(t.title)}</b>
-                    <div class="tourney-meta">
-                      <span>${esc(t.game)}</span>
-                      <span>·</span>
-                      <span style="color:var(--teal);font-weight:600">${esc(t.prize)}</span>
-                      <span>·</span>
-                      <span>${(t.teams || []).length}/${t.slotsMax} equipos</span>
-                    </div>
-                  </div>
-                  <div style="display:flex;gap:8px;align-items:center">
-                    <button class="btn btn-red btn-sm" data-join-t="${t.id}">Inscribir equipo</button>
-                  </div>
-                </div>`).join('')}
-            </div>
+            ${state.tournaments.length
+              ? `<div style="display:flex;flex-direction:column;gap:12px">
+                  ${state.tournaments.map((t) => `
+                    <div class="tourney-card">
+                      <div>
+                        <b style="font-size:15px;color:#fff;display:block">${esc(t.title)}</b>
+                        <div class="tourney-meta">
+                          <span>${esc(t.game)}</span>
+                          <span>·</span>
+                          <span style="color:var(--teal);font-weight:600">${esc(t.prize)}</span>
+                          <span>·</span>
+                          <span>${(t.teams || []).length}/${t.slotsMax} equipos</span>
+                        </div>
+                      </div>
+                      <div style="display:flex;gap:8px;align-items:center">
+                        <button class="btn btn-red btn-sm" data-join-t="${t.id}">Inscribir equipo</button>
+                      </div>
+                    </div>`).join('')}
+                </div>`
+              : `<div class="empty-box">
+                   <b>No hay torneos abiertos todavía</b>
+                   <p>Crea el primer torneo real para abrir inscripciones y gestionar brackets.</p>
+                   <button class="btn btn-red btn-sm js-open-create-t">+ Crear primer torneo</button>
+                 </div>`}
           </div>
 
           <div class="matte-card">
-            <h3>Tabla Ranked del Circuito</h3>
-            <table class="stat-table">
-              <thead><tr><th>#</th><th>Jugador</th><th>Equipo</th><th>WR</th><th>RR</th><th></th></tr></thead>
-              <tbody>
-                ${state.leaderboard.map((r) => `
-                  <tr>
-                    <td style="font-family:var(--f-mono);color:var(--red);font-weight:700">#${r.pos}</td>
-                    <td style="color:#fff;font-weight:500">${esc(r.player)}</td>
-                    <td>${esc(r.team)}</td>
-                    <td>${esc(r.wr)}</td>
-                    <td style="font-family:var(--f-mono);color:var(--teal);font-weight:600">${r.rr}</td>
-                    <td style="text-align:right"><button class="btn btn-outline btn-sm" data-inspect-player="${esc(r.player)}">Ver perfil</button></td>
-                  </tr>`).join('')}
-              </tbody>
-            </table>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+              <h3>Tabla Ranked del Circuito</h3>
+              <button class="btn btn-outline btn-sm js-open-rank">+ Agregar jugador</button>
+            </div>
+            ${state.leaderboard.length
+              ? `<table class="stat-table">
+                  <thead><tr><th>#</th><th>Jugador</th><th>Equipo</th><th>WR</th><th>RR</th><th></th></tr></thead>
+                  <tbody>
+                    ${state.leaderboard.map((r) => `
+                      <tr>
+                        <td style="font-family:var(--f-mono);color:var(--red);font-weight:700">#${r.pos}</td>
+                        <td style="color:#fff;font-weight:500">${esc(r.player)}</td>
+                        <td>${esc(r.team)}</td>
+                        <td>${esc(r.wr)}</td>
+                        <td style="font-family:var(--f-mono);color:var(--teal);font-weight:600">${r.rr}</td>
+                        <td style="text-align:right"><button class="btn btn-outline btn-sm" data-inspect-player="${esc(r.player)}">Ver perfil</button></td>
+                      </tr>`).join('')}
+                  </tbody>
+                </table>`
+              : `<div class="empty-box"><b>Tabla Ranked vacía</b><p>Aún no hay jugadores registrados en la clasificación.</p></div>`}
           </div>
         </div>
       </div>`;
-    }
-
-    if (season === 'integrations') {
+    } else if (season === 'integrations') {
       const categories = ['Adaptadores', 'Overlays', 'Clipper', 'Anti-Cheat', 'Comunidad', 'Audio & Voz'];
       const q = state.intQuery.trim().toLowerCase();
       const list = INTEGRATIONS.filter((it) => {
@@ -1206,12 +1220,13 @@
         const qOk = !q || it.name.toLowerCase().includes(q) || it.desc.toLowerCase().includes(q) || it.cat.toLowerCase().includes(q);
         return catOk && qOk;
       });
+      const firstInstalled = INTEGRATIONS.find((it) => state.installedInts.has(it.id));
       tabBody = `
       <div class="kpi-row" style="margin-bottom:0">
-        <div class="kpi-box"><small>Integraciones Activas</small><b>${state.installedInts.size}</b><span>Sincronizadas con tu perfil</span></div>
+        <div class="kpi-box"><small>Integraciones Activas</small><b>${state.installedInts.size}</b><span>Activadas en tu perfil</span></div>
         <div class="kpi-box"><small>Catálogo Disponible</small><b>${INTEGRATIONS.length}</b><span>Adaptadores y overlays</span></div>
-        <div class="kpi-box"><small>Adaptador Principal</small><b>Riot API</b><span>Telemetría 128Hz</span></div>
-        <div class="kpi-box"><small>Estado Anti-Cheat</small><b>OK</b><span>Kernel Guard verificado</span></div>
+        <div class="kpi-box"><small>Integración Principal</small><b>${firstInstalled ? esc(firstInstalled.cat) : 'Ninguna'}</b><span>${firstInstalled ? esc(firstInstalled.name) : 'Activa una abajo'}</span></div>
+        <div class="kpi-box"><small>Anti-Cheat</small><b>${state.installedInts.has('i_anticheat') ? 'ACTIVO' : 'INACTIVO'}</b><span>@vants/kernel-guard</span></div>
       </div>
 
       <div class="prof-int-split">
@@ -1257,7 +1272,7 @@
                 <h3>${esc(it.name)} ${it.official ? SVG.verified : ''}</h3>
                 <p>${esc(it.desc)}</p>
                 <div class="astro-card-foot">
-                  <span>${SVG.dl} ${esc(it.dl)}</span>
+                  <span>${esc(it.cat)}</span>
                   <span style="color:${inst ? 'var(--teal)' : 'var(--tx-3)'}">${inst ? 'ACTIVO' : 'INSTALAR'}</span>
                 </div>
               </article>`;
@@ -1268,29 +1283,24 @@
       </div>`;
     } else if (season === 'dashboard') {
       const totalMsgs = Object.values(state.messagesByKey).reduce((a, b) => a + b.length, 0);
-      const totalTeams = state.tournaments.reduce((a, t) => a + (t.teams ? t.teams.length : 0), 0);
       const voiceUsers = Object.values(state.voiceRooms).reduce((a, b) => a + b.length, 0);
-      const totalPrize = state.tournaments.reduce((a, t) => {
-        const m = String(t.prize || '').replace(/,/g, '').match(/(\d+)/);
-        return a + (m ? Number(m[1]) : 0);
-      }, 0);
       tabBody = `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
         <div>
           <h2 style="font-size:20px">Dashboard Operativo · ${esc(p.handle)}</h2>
-          <p style="font-size:13px;color:var(--tx-3);margin-top:4px">Control de torneos, tabla Ranked LATAM y anuncios en tiempo real desde tu perfil.</p>
+          <p style="font-size:13px;color:var(--tx-3);margin-top:4px">Control real de tus torneos, tabla Ranked y anuncios desde tu perfil.</p>
         </div>
         <div style="display:flex;gap:10px">
-          <button class="btn btn-outline btn-sm js-open-rank">+ Actualizar Ranked</button>
+          <button class="btn btn-outline btn-sm js-open-rank">+ Agregar al Ranking</button>
           <button class="btn btn-red btn-sm js-open-create-t">+ Crear Torneo</button>
         </div>
       </div>
 
       <div class="kpi-row" style="margin-bottom:0">
-        <div class="kpi-box"><small>Mensajes en vivo</small><b>${totalMsgs}</b><span>${state.staticMode ? 'Guardado en navegador' : 'Sincronizado por SSE'}</span></div>
+        <div class="kpi-box"><small>Mensajes</small><b>${totalMsgs}</b><span>${state.staticMode ? 'Guardado local' : 'Sincronizado por SSE'}</span></div>
         <div class="kpi-box"><small>Equipos inscritos</small><b>${totalTeams}</b><span>En ${state.tournaments.length} torneos</span></div>
-        <div class="kpi-box"><small>Jugadores en voz</small><b>${voiceUsers}</b><span>Salas competitivas</span></div>
-        <div class="kpi-box"><small>Bolsa de premios</small><b>$${totalPrize.toLocaleString('en-US')}</b><span>USD Split 04</span></div>
+        <div class="kpi-box"><small>Jugadores en voz</small><b>${voiceUsers}</b><span>Salas activas</span></div>
+        <div class="kpi-box"><small>Bolsa de premios</small><b>$${totalPrize.toLocaleString('en-US')}</b><span>Total de torneos activos</span></div>
       </div>
 
       <div class="two-col">
@@ -1299,37 +1309,44 @@
             <h3>Torneos Abiertos</h3>
             <button class="btn btn-outline btn-sm js-open-create-t">+ Nuevo</button>
           </div>
-          <div style="display:flex;flex-direction:column;gap:12px">
-            ${state.tournaments.map((t) => `
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--bg)">
-                <div>
-                  <b style="font-size:14px;display:block">${esc(t.title)}</b>
-                  <span style="font-size:12px;color:var(--tx-3)">${esc(t.game)} · ${esc(t.prize)} · ${(t.teams || []).length}/${t.slotsMax} equipos</span>
-                </div>
-                <div style="display:flex;gap:6px">
-                  <button class="btn btn-red btn-sm" data-join-t="${t.id}">Inscribir</button>
-                  <button class="btn btn-outline btn-sm" data-del-t="${t.id}">Eliminar</button>
-                </div>
-              </div>`).join('')}
-          </div>
+          ${state.tournaments.length
+            ? `<div style="display:flex;flex-direction:column;gap:12px">
+                ${state.tournaments.map((t) => `
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--bg)">
+                    <div>
+                      <b style="font-size:14px;display:block">${esc(t.title)}</b>
+                      <span style="font-size:12px;color:var(--tx-3)">${esc(t.game)} · ${esc(t.prize)} · ${(t.teams || []).length}/${t.slotsMax} equipos</span>
+                    </div>
+                    <div style="display:flex;gap:6px">
+                      <button class="btn btn-red btn-sm" data-join-t="${t.id}">Inscribir</button>
+                      <button class="btn btn-outline btn-sm" data-del-t="${t.id}">Eliminar</button>
+                    </div>
+                  </div>`).join('')}
+              </div>`
+            : `<div class="empty-box"><b>Sin torneos creados</b><p>Crea un torneo real para administrarlo desde tu Dashboard.</p></div>`}
         </div>
 
         <div class="matte-card">
-          <h3>Tabla Ranked LATAM</h3>
-          <table class="stat-table">
-            <thead><tr><th>#</th><th>Jugador</th><th>Equipo</th><th>WR</th><th>RR</th><th></th></tr></thead>
-            <tbody>
-              ${state.leaderboard.map((r) => `
-                <tr>
-                  <td style="font-family:var(--f-mono);color:var(--red);font-weight:700">#${r.pos}</td>
-                  <td style="color:#fff;font-weight:500">${esc(r.player)}</td>
-                  <td>${esc(r.team)}</td>
-                  <td>${esc(r.wr)}</td>
-                  <td style="font-family:var(--f-mono);color:var(--teal);font-weight:600">${r.rr}</td>
-                  <td style="text-align:right"><button class="btn btn-outline btn-sm" data-inspect-player="${esc(r.player)}">Perfil</button></td>
-                </tr>`).join('')}
-            </tbody>
-          </table>
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <h3>Tabla Ranked</h3>
+            <button class="btn btn-outline btn-sm js-open-rank">+ Agregar</button>
+          </div>
+          ${state.leaderboard.length
+            ? `<table class="stat-table">
+                <thead><tr><th>#</th><th>Jugador</th><th>Equipo</th><th>WR</th><th>RR</th><th></th></tr></thead>
+                <tbody>
+                  ${state.leaderboard.map((r) => `
+                    <tr>
+                      <td style="font-family:var(--f-mono);color:var(--red);font-weight:700">#${r.pos}</td>
+                      <td style="color:#fff;font-weight:500">${esc(r.player)}</td>
+                      <td>${esc(r.team)}</td>
+                      <td>${esc(r.wr)}</td>
+                      <td style="font-family:var(--f-mono);color:var(--teal);font-weight:600">${r.rr}</td>
+                      <td style="text-align:right"><button class="btn btn-outline btn-sm" data-inspect-player="${esc(r.player)}">Perfil</button></td>
+                    </tr>`).join('')}
+                </tbody>
+              </table>`
+            : `<div class="empty-box"><b>Sin jugadores en el ranking</b><p>Agrega jugadores reales para construir la tabla Ranked.</p></div>`}
         </div>
       </div>
 
@@ -1341,7 +1358,7 @@
             <option value="sala-general"># sala-general</option>
             <option value="torneos-activos"># torneos-activos</option>
           </select>
-          <input id="ann-text" required placeholder="Escribe un anuncio oficial para transmitir en vivo..." style="height:40px;border-radius:6px;border:1px solid var(--line);background:var(--bg);padding:0 14px;color:#fff;outline:none">
+          <input id="ann-text" required placeholder="Escribe un anuncio oficial para publicar en Comunidad..." style="height:40px;border-radius:6px;border:1px solid var(--line);background:var(--bg);padding:0 14px;color:#fff;outline:none">
           <button type="submit" class="btn btn-red">Publicar</button>
         </form>
       </div>`;
@@ -1351,7 +1368,7 @@
       <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
         <div>
           <h2 style="font-size:20px">Clips Destacados · VANTS Clipper</h2>
-          <p style="font-size:13px;color:var(--tx-3);margin-top:4px">Mejores jugadas a 60 FPS capturadas y compartidas desde tu perfil.</p>
+          <p style="font-size:13px;color:var(--tx-3);margin-top:4px">Tus jugadas reales capturadas y compartidas desde tu perfil.</p>
         </div>
         <div style="display:flex;gap:10px">
           <button class="btn btn-outline btn-sm js-go-clips-chat">Canal #clips-jugadas</button>
@@ -1361,32 +1378,38 @@
 
       <div class="kpi-row" style="margin-bottom:0">
         <div class="kpi-box"><small>Clips Publicados</small><b>${state.clips.length}</b><span>Galería del perfil</span></div>
-        <div class="kpi-box"><small>Me Gusta Totales</small><b>${totalLikes}</b><span>Reacciones verificadas</span></div>
-        <div class="kpi-box"><small>Calidad Clipper</small><b>1080p60</b><span>Sin impacto en FPS</span></div>
-        <div class="kpi-box"><small>Canal Vinculado</small><b>#clips</b><span>Compartido automático</span></div>
+        <div class="kpi-box"><small>Me Gusta Totales</small><b>${totalLikes}</b><span>Reacciones recibidas</span></div>
+        <div class="kpi-box"><small>Calidad Clipper</small><b>1080p60</b><span>Captura configurada</span></div>
+        <div class="kpi-box"><small>Canal Vinculado</small><b>#clips</b><span>Comunidad VANTS</span></div>
       </div>
 
-      <div class="clips-grid">
-        ${state.clips.map((c) => `
-          <article class="clip-card">
-            <button type="button" class="clip-card-thumb" data-play-clip="${c.id}">
-              <img src="${c.thumb}" alt="${esc(c.title)}">
-              <div class="clip-play-pill"><span>${SVG.play}</span></div>
-              <span class="clip-dur">${esc(c.duration)}</span>
-            </button>
-            <div class="clip-card-body">
-              <div class="tag-line">
-                <span class="dot-pill"><i style="background:var(--cyan)"></i>${esc(c.game)}</span>
-                <span class="dot-pill"><i style="background:var(--teal)"></i>${esc(c.tag || '60FPS')}</span>
-              </div>
-              <h4>${esc(c.title)}</h4>
-              <div class="clip-card-foot">
-                <span>${esc(c.author)} · ${esc(c.time || 'Reciente')}</span>
-                <button type="button" class="clip-like-btn ${c.liked ? 'liked' : ''}" data-like-clip="${c.id}">${c.liked ? '♥' : '♡'} ${c.likes || 0}</button>
-              </div>
-            </div>
-          </article>`).join('')}
-      </div>`;
+      ${state.clips.length
+        ? `<div class="clips-grid">
+            ${state.clips.map((c) => `
+              <article class="clip-card">
+                <button type="button" class="clip-card-thumb" data-play-clip="${c.id}">
+                  <img src="${c.thumb}" alt="${esc(c.title)}">
+                  <div class="clip-play-pill"><span>${SVG.play}</span></div>
+                  <span class="clip-dur">${esc(c.duration)}</span>
+                </button>
+                <div class="clip-card-body">
+                  <div class="tag-line">
+                    <span class="dot-pill"><i style="background:var(--cyan)"></i>${esc(c.game)}</span>
+                    <span class="dot-pill"><i style="background:var(--teal)"></i>${esc(c.tag || '60FPS')}</span>
+                  </div>
+                  <h4>${esc(c.title)}</h4>
+                  <div class="clip-card-foot">
+                    <span>${esc(c.author)} · ${esc(c.time || 'Reciente')}</span>
+                    <button type="button" class="clip-like-btn ${c.liked ? 'liked' : ''}" data-like-clip="${c.id}">${c.liked ? '♥' : '♡'} ${c.likes || 0}</button>
+                  </div>
+                </div>
+              </article>`).join('')}
+          </div>`
+        : `<div class="empty-box" style="padding:44px 20px">
+             <b>Aún no has publicado clips</b>
+             <p>Cuando captures o subas una jugada con VANTS Clipper aparecerá aquí en tu galería.</p>
+             <button class="btn btn-red btn-sm js-open-clip">+ Subir primer clip</button>
+           </div>`}`;
     }
 
     return `
@@ -1647,16 +1670,18 @@
           <button class="btn btn-outline btn-sm" data-pseason="dashboard">Ir al Dashboard</button>
         </div>
         <div class="comm-msgs" id="comm-scroll">
-          ${msgs.map((m) => `
-            <div class="c-msg">
-              <div class="c-av" style="background:${m.color || '#ef233c'}">
-                ${m.avatar ? `<img src="${m.avatar}" alt="${esc(m.author)}">` : esc((m.author || 'V').charAt(0).toUpperCase())}
-              </div>
-              <div>
-                <div class="c-msg-head"><b>${esc(m.author)}</b><small>${esc(m.time)}</small></div>
-                <div class="c-msg-body">${(m.lines || []).map((l) => `<div>${esc(l)}</div>`).join('')}</div>
-              </div>
-            </div>`).join('')}
+          ${msgs.length
+            ? msgs.map((m) => `
+              <div class="c-msg">
+                <div class="c-av" style="background:${m.color || '#ef233c'}">
+                  ${m.avatar ? `<img src="${m.avatar}" alt="${esc(m.author)}">` : esc((m.author || 'V').charAt(0).toUpperCase())}
+                </div>
+                <div>
+                  <div class="c-msg-head"><b>${esc(m.author)}</b><small>${esc(m.time)}</small></div>
+                  <div class="c-msg-body">${(m.lines || []).map((l) => `<div>${esc(l)}</div>`).join('')}</div>
+                </div>
+              </div>`).join('')
+            : `<div class="empty-box" style="margin:auto"><b>#${esc(activeCh.name)}</b><p>Aún no hay mensajes en este canal. Escribe el primero abajo.</p></div>`}
         </div>
         <div class="comm-composer">
           <form id="chat-form">
@@ -1668,13 +1693,15 @@
 
       <aside class="comm-side right">
         <div>
-          <div class="comm-group-ttl">Top Ranked en línea</div>
-          ${state.leaderboard.slice(0, 6).map((r) => `
-            <div class="comm-btn" style="cursor:default">
-              <span style="width:8px;height:8px;border-radius:50%;background:var(--teal)"></span>
-              <span style="color:#fff">${esc(r.player)}</span>
-              <span style="margin-left:auto;font-family:var(--f-mono);font-size:11px;color:var(--tx-3)">${r.rr}</span>
-            </div>`).join('')}
+          <div class="comm-group-ttl">Tabla Ranked</div>
+          ${state.leaderboard.length
+            ? state.leaderboard.slice(0, 6).map((r) => `
+              <button class="comm-btn" data-inspect-player="${esc(r.player)}">
+                <span style="width:8px;height:8px;border-radius:50%;background:var(--teal)"></span>
+                <span style="color:#fff">${esc(r.player)}</span>
+                <span style="margin-left:auto;font-family:var(--f-mono);font-size:11px;color:var(--tx-3)">${r.rr}</span>
+              </button>`).join('')
+            : `<p style="font-size:12px;color:var(--tx-3);padding:8px 10px">Sin jugadores en el ranking.</p>`}
         </div>
       </aside>
     </div>`;
@@ -1751,15 +1778,43 @@
             <div class="f-grp"><label>Tag</label><input id="a-tag" maxlength="10" value="${esc(state.user.tag || '#VANTS')}"></div>
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-            <div class="f-grp"><label>Equipo</label><input id="a-team" maxlength="32" value="${esc(state.user.team || 'VANTS Elite VE')}"></div>
-            <div class="f-grp"><label>Rol principal</label><input id="a-role" maxlength="28" value="${esc(state.user.mainRole || 'Duelista / IGL')}"></div>
+            <div class="f-grp"><label>Equipo</label><input id="a-team" maxlength="32" value="${esc(state.user.team || '')}" placeholder="Ej. Mi Equipo"></div>
+            <div class="f-grp"><label>Rol principal</label><input id="a-role" maxlength="28" value="${esc(state.user.mainRole || '')}" placeholder="Ej. Duelista / IGL"></div>
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-            <div class="f-grp"><label>Rango actual</label><input id="a-rank" maxlength="28" value="${esc(state.user.rank || 'Radiante · 2480 RR')}"></div>
-            <div class="f-grp"><label>Región</label><input id="a-region" maxlength="32" value="${esc(state.user.region || 'Venezuela · LATAM')}"></div>
+            <div class="f-grp"><label>Rango actual</label><input id="a-rank" maxlength="28" value="${esc(state.user.rank || '')}" placeholder="Ej. Inmortal I"></div>
+            <div class="f-grp"><label>Región</label><input id="a-region" maxlength="32" value="${esc(state.user.region || '')}" placeholder="Ej. LATAM"></div>
           </div>
           <div class="f-grp"><label>Biografía</label><textarea id="a-bio" rows="2" maxlength="180">${esc(state.user.bio || '')}</textarea></div>
           <div class="modal-foot"><button type="button" class="btn btn-outline js-close-modal">Cancelar</button><button type="submit" class="btn btn-red">Guardar perfil</button></div>
+        </form>
+      </div>`;
+    } else if (state.modal === 'new-match') {
+      html = `
+      <div class="modal-bg js-close-modal">
+        <form class="modal-box" id="match-form">
+          <h3>Registrar partida real</h3>
+          <p>Tus métricas de perfil (Winrate, K/D, HS%, ACS, agentes y armas) se calculan automáticamente.</p>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+            <div class="f-grp"><label>Juego</label><select id="m-game">${state.games.map((g) => `<option ${g.id === state.selectedGameId ? 'selected' : ''}>${esc(g.title)}</option>`).join('')}</select></div>
+            <div class="f-grp"><label>Resultado</label><select id="m-res"><option value="win">Victoria</option><option value="loss">Derrota</option></select></div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+            <div class="f-grp"><label>Mapa</label><input id="m-map" required maxlength="28" placeholder="Ej. Ascent"></div>
+            <div class="f-grp"><label>Marcador</label><input id="m-score" required maxlength="16" placeholder="Ej. 13 - 9"></div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+            <div class="f-grp"><label>Agente / Personaje</label><input id="m-agent" required maxlength="24" placeholder="Ej. Jett"></div>
+            <div class="f-grp"><label>Arma principal</label><input id="m-weapon" maxlength="24" placeholder="Ej. Vandal"></div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">
+            <div class="f-grp"><label>Kills</label><input id="m-kills" type="number" min="0" required value="0"></div>
+            <div class="f-grp"><label>Muertes</label><input id="m-deaths" type="number" min="0" required value="0"></div>
+            <div class="f-grp"><label>HS %</label><input id="m-hs" type="number" min="0" max="100" value="0"></div>
+            <div class="f-grp"><label>ACS</label><input id="m-acs" type="number" min="0" value="0"></div>
+          </div>
+          <div class="f-grp"><label>Cambio de RR</label><input id="m-rr" type="number" value="0"></div>
+          <div class="modal-foot"><button type="button" class="btn btn-outline js-close-modal">Cancelar</button><button type="submit" class="btn btn-red">Guardar partida</button></div>
         </form>
       </div>`;
     } else if (state.modal === 'new-clip') {
@@ -1768,7 +1823,7 @@
         <form class="modal-box" id="clip-form">
           <h3>Capturar clip · VANTS Clipper</h3>
           <p>Guarda tu jugada a 60 FPS y compártela automáticamente en #clips-jugadas.</p>
-          <div class="f-grp"><label>Título</label><input id="cl-title" required maxlength="64" placeholder="Ej. Clutch 1v4 en Ascent"></div>
+          <div class="f-grp"><label>Título</label><input id="cl-title" required maxlength="64" placeholder="Título de tu jugada"></div>
           <div class="f-grp"><label>Juego</label><select id="cl-game">${state.games.map((g) => `<option ${g.id === state.selectedGameId ? 'selected' : ''}>${esc(g.title)}</option>`).join('')}</select></div>
           <div class="modal-foot"><button type="button" class="btn btn-outline js-close-modal">Cancelar</button><button type="submit" class="btn btn-red">Guardar clip</button></div>
         </form>
@@ -1778,9 +1833,9 @@
       <div class="modal-bg js-close-modal">
         <form class="modal-box" id="ct-form">
           <h3>Crear nuevo torneo</h3>
-          <div class="f-grp"><label>Nombre</label><input id="ct-title" required maxlength="60" placeholder="Ej. VANTS MASTERS LATAM"></div>
-          <div class="f-grp"><label>Juego</label><input id="ct-game" value="VALORANT"></div>
-          <div class="f-grp"><label>Premio</label><input id="ct-prize" value="$1,500 USD"></div>
+          <div class="f-grp"><label>Nombre</label><input id="ct-title" required maxlength="60" placeholder="Nombre del torneo"></div>
+          <div class="f-grp"><label>Juego</label><input id="ct-game" required placeholder="Ej. VALORANT"></div>
+          <div class="f-grp"><label>Premio</label><input id="ct-prize" placeholder="Ej. $500 USD"></div>
           <div class="modal-foot"><button type="button" class="btn btn-outline js-close-modal">Cancelar</button><button type="submit" class="btn btn-red">Crear torneo</button></div>
         </form>
       </div>`;
@@ -1790,8 +1845,8 @@
         <form class="modal-box" id="rk-form">
           <h3>Actualizar Tabla Ranked</h3>
           <div class="f-grp"><label>Jugador</label><input id="rk-player" required value="${esc(state.user.handle)}"></div>
-          <div class="f-grp"><label>Equipo</label><input id="rk-team" value="VANTS Elite VE"></div>
-          <div class="f-grp"><label>Puntos RR</label><input id="rk-rr" type="number" value="2720"></div>
+          <div class="f-grp"><label>Equipo</label><input id="rk-team" value="${esc(state.user.team || '')}" placeholder="Nombre del equipo"></div>
+          <div class="f-grp"><label>Puntos RR</label><input id="rk-rr" type="number" min="0" required placeholder="0"></div>
           <div class="modal-foot"><button type="button" class="btn btn-outline js-close-modal">Cancelar</button><button type="submit" class="btn btn-red">Guardar</button></div>
         </form>
       </div>`;
@@ -1881,6 +1936,28 @@
         toast(`Perfil actualizado: ${d.user.handle}`);
         render();
       } catch { toast('Error al actualizar perfil'); }
+    });
+    $('#match-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const d = await api('/api/matches/add', {
+          game: $('#m-game').value,
+          res: $('#m-res').value,
+          map: $('#m-map').value,
+          score: $('#m-score').value,
+          agent: $('#m-agent').value,
+          weapon: $('#m-weapon').value,
+          kills: Number($('#m-kills').value),
+          deaths: Number($('#m-deaths').value),
+          hs: Number($('#m-hs').value),
+          acs: Number($('#m-acs').value),
+          rrDelta: Number($('#m-rr').value),
+        });
+        state.matches = d.matches;
+        state.modal = null;
+        toast('Partida registrada');
+        render();
+      } catch { toast('Error al registrar partida'); }
     });
     $('#clip-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -2030,6 +2107,7 @@
     }
     const mf = t.closest('[data-mfilter]');
     if (mf) { state.profileMatchFilter = mf.dataset.mfilter; render(); return; }
+    if (t.closest('.js-open-match')) { state.modal = 'new-match'; renderModals(); return; }
     if (t.closest('.js-open-clip')) { state.modal = 'new-clip'; renderModals(); return; }
     if (t.closest('.js-open-create-t')) { state.modal = 'create-tourney'; renderModals(); return; }
     if (t.closest('.js-open-rank')) { state.modal = 'add-rank'; renderModals(); return; }
@@ -2067,7 +2145,8 @@
     if (ti) {
       const id = ti.dataset.toggleInt;
       if (state.installedInts.has(id)) { state.installedInts.delete(id); toast('Integración desactivada'); }
-      else { state.installedInts.add(id); toast('Integración instalada en VANTS Launcher'); }
+      else { state.installedInts.add(id); toast('Integración activada en tu perfil'); }
+      try { localStorage.setItem('vants.track.ints.v1', JSON.stringify([...state.installedInts])); } catch {}
       render(); return;
     }
 

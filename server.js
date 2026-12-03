@@ -31,105 +31,40 @@ const MIME = {
 function seedDb() {
   return {
     users: {
-      'u_jhoan': { id: 'u_jhoan', handle: 'juxtopposed', tag: '#VANTS', rank: 'Radiante · 2480 RR', role: 'PROPIETARIO', avatar: 'assets/c492c.png', color: '#ff1f3d', status: 'En línea · VANTS HQ' },
+      'u_jhoan': {
+        id: 'u_jhoan',
+        handle: 'Jugador',
+        tag: '#VANTS',
+        rank: 'Sin clasificar',
+        peakRank: 'Sin registro',
+        team: 'Sin equipo',
+        region: 'Sin definir',
+        mainRole: 'Sin rol',
+        bio: 'Completa tu perfil competitivo desde Editar perfil.',
+        role: 'JUGADOR',
+        avatar: null,
+        color: '#ef233c',
+        status: 'En línea',
+      },
     },
     sessions: {},
-    tournaments: [
-      {
-        id: 't_copa_latam',
-        title: 'COPA VANTS LATAM · SPLIT 04',
-        game: 'VALORANT',
-        platform: 'PC',
-        prize: '$2,500 USD',
-        date: 'Sáb 14 Dic · 19:00 VET',
-        format: '5v5 · Eliminación doble',
-        slotsMax: 32,
-        image: 'assets/hero-arena.jpg',
-        teams: ['Kripto Gaming', 'Furia Andina', 'Nexo Esports', 'Pulso Ranked', 'Sombra Tactical', 'Valkiria 5'],
-      },
-      {
-        id: 't_apex_blitz',
-        title: 'ARENA BLITZ TRIOS',
-        game: 'Apex Legends',
-        platform: 'PC / CONSOLA',
-        prize: '$1,000 USD',
-        date: 'Dom 15 Dic · 18:00 VET',
-        format: 'Trios · 6 partidas',
-        slotsMax: 20,
-        image: 'assets/card-tournament.jpg',
-        teams: ['Apex Circuito', 'Órbita Squad', 'Relámpago', 'Zero Ping'],
-      },
-      {
-        id: 't_fn_cup',
-        title: 'VANTS ZERO BUILD CUP',
-        game: 'Fortnite',
-        platform: 'MULTIPLATAFORMA',
-        prize: '$750 USD',
-        date: 'Vie 20 Dic · 20:00 VET',
-        format: 'Duos · Puntos por eliminación',
-        slotsMax: 50,
-        image: 'assets/bento-hardware.jpg',
-        teams: ['Brisa Duo', 'Titanes VE', 'Cúspide'],
-      },
-    ],
-    leaderboard: [
-      { pos: 1, player: 'Kripto_Jhoan', team: 'Kripto Gaming', rr: 2640, wr: '68%', tier: 'INMORTAL III', color: '#ff1f3d' },
-      { pos: 2, player: 'Valkiria_IGL', team: 'Valkiria 5', rr: 2515, wr: '64%', tier: 'INMORTAL III', color: '#ff1f3d' },
-      { pos: 3, player: 'NexoSniper', team: 'Nexo Esports', rr: 2430, wr: '61%', tier: 'INMORTAL II', color: '#5b8cff' },
-      { pos: 4, player: 'PulsoZero', team: 'Pulso Ranked', rr: 2390, wr: '59%', tier: 'INMORTAL II', color: '#5b8cff' },
-      { pos: 5, player: 'SombraClutch', team: 'Sombra Tactical', rr: 2285, wr: '57%', tier: 'INMORTAL I', color: '#3ddc84' },
-      { pos: 6, player: 'FuriaAce', team: 'Furia Andina', rr: 2190, wr: '55%', tier: 'ASCENDENTE III', color: '#af52de' },
-    ],
+    tournaments: [],
+    leaderboard: [],
+    matches: [],
     voiceRooms: {
-      'Lobby Ranked #1': ['Valkiria_IGL', 'NexoSniper'],
-      'Scrims 5v5': ['PulsoZero', 'SombraClutch', 'FuriaAce'],
+      'Lobby Ranked #1': [],
+      'Scrims 5v5': [],
       'Sala Capitanes': [],
-      'Escenario Finales LATAM': ['Host VANTS'],
+      'Escenario Finales': [],
     },
     messages: {
-      'vants:sala-general': [
-        { id: 'm1', author: 'Valkiria_IGL', color: '#ff1f3d', time: '10:30 am', lines: ['¡Qué día para grindear ranked en la sala! 🔥'], reactions: [{ e: '🔥', n: 6, me: false }] },
-        { id: 'm2', author: 'PulsoZero', color: '#c342c8', time: '10:32 am', lines: ['QUEDARSE EN CASA Y GANAR LA COPA VANTS, OBVIO'], reactions: [{ e: '🏆', n: 9, me: true }] },
-        { id: 'm3', author: 'NexoSniper', color: '#5b8cff', time: '10:33 am', lines: ['Ya abrieron inscripciones para el Split 04 de VALORANT ($2,500 USD). ¿Quién arma roster hoy?'], reactions: [{ e: '🎯', n: 5, me: false }] },
-        { id: 'm4', author: 'SombraClutch', color: '#d97c38', time: '10:34 am', lines: ['ey @PulsoZero te necesitamos de duelista en Scrims 5v5, llevamos 4 victorias seguidas.'], reactions: [] },
-        {
-          id: 'm5', author: 'PulsoZero', color: '#c342c8', time: '10:35 am',
-          replyTo: { author: '@SombraClutch', color: '#d97c38', text: 'ey @PulsoZero te necesitamos de duelista en Scrims 5v5, llevamos 4 victorias...' },
-          lines: ['Entro en 2 minutos', 'Voy calentando aim en la sala de voz', 'Hoy subimos al Top 3 del ranking'],
-          reactions: [{ e: '💀', n: 4, me: false }, { e: '🚀', n: 7, me: false }],
-        },
-        { id: 'm6', author: 'Host VANTS', color: '#3ddc84', time: '10:38 am', lines: ['Recuerden revisar la pestaña 🏆 Torneos & Ranked en la barra izquierda para inscribir su equipo con 1 clic.'], reactions: [{ e: '✅', n: 8, me: false }] },
-      ],
-      'vants:torneos-activos': [
-        {
-          id: 'mt1', author: 'Host VANTS', color: '#ff1f3d', time: '09:00 am',
-          lines: ['Inscripciones abiertas para el circuito oficial de diciembre. Haz clic en inscribir equipo para reservar tu cupo en el bracket:'],
-          tournamentId: 't_copa_latam',
-          reactions: [{ e: '🏆', n: 14, me: false }],
-        },
-        {
-          id: 'mt2', author: 'Host VANTS', color: '#5b8cff', time: '09:15 am',
-          lines: ['También arrancamos este domingo con Arena Blitz Trios de Apex Legends:'],
-          tournamentId: 't_apex_blitz',
-          reactions: [{ e: '🔥', n: 8, me: false }],
-        },
-      ],
-      'vants:anuncios-circuito': [
-        { id: 'ma1', author: 'VANTS Staff', color: '#ff1f3d', time: 'Ayer', lines: ['Nuevo cliente comunitario VANTS conectado en tiempo real: chat persistente, salas de voz, tabla Ranked LATAM y registro instantáneo de equipos.'], reactions: [{ e: '🔥', n: 22, me: true }] },
-      ],
-      'vants:buscar-equipo-lfg': [
-        { id: 'ml1', author: 'FuriaAce', color: '#af52de', time: '11:05 am', lines: ['[LFG] Buscamos 1 controlador/centinela Inmortal+ para practicar scrims hoy a las 20:00 VET. Manden DM o únanse a Lobby Ranked #1.'], reactions: [{ e: '👀', n: 3, me: false }] },
-      ],
+      'vants:sala-general': [],
+      'vants:torneos-activos': [],
+      'vants:anuncios-circuito': [],
+      'vants:clips-jugadas': [],
+      'vants:buscar-equipo-lfg': [],
     },
-    dms: {
-      'silly': [
-        { id: 'dm1', author: 'silly', avatar: 'assets/36684.png', time: '10:12 am', lines: ['¿Viste el nuevo cliente comunitario de VANTS con el diseño de Discord Redesign?'] },
-        { id: 'dm2', author: 'juxtopposed', avatar: 'assets/c492c.png', time: '10:14 am', lines: ['¡Brutal! Ahora tiene chat en tiempo real con servidor propio, torneos y ranking LATAM.'] },
-      ],
-      'valkiria': [
-        { id: 'dm3', author: 'Valkiria_IGL', color: '#ff1f3d', time: '09:45 am', lines: ['¿Listo para el scrim de las 8pm? Te guardé puesto en el equipo.'] },
-      ],
-    },
+    dms: {},
   };
 }
 
@@ -151,62 +86,23 @@ function loadDb() {
 
 function defaultGames() {
   return [
-    {
-      id: 'g_valorant', title: 'VALORANT', genre: 'SHOOTER', serverId: 'valorant',
-      logo: 'assets/4cea5.png', cover: 'assets/hero-arena.jpg',
-      version: 'v9.11 · Episodio 9', status: 'installed', sizeGb: 42.4, hours: 318.5,
-      ping: '24 ms · Caracas / Miami', serverHealth: 'OPERATIVO',
-      patchNotes: 'Ajuste de mapas competitivos, balance de centinelas y mejoras de tickrate 128Hz para torneos VANTS.',
-    },
-    {
-      id: 'g_apex', title: 'Apex Legends', genre: 'SHOOTER', serverId: 'apex',
-      logo: 'assets/5e537.png', cover: 'assets/card-tournament.jpg',
-      version: 'v23.1 · Parche 1.4 GB', status: 'update', sizeGb: 1.4, hours: 142.0,
-      ping: '34 ms · São Paulo / US-East', serverHealth: 'OPERATIVO',
-      patchNotes: 'Parche de estabilidad para Arena Blitz Trios, nuevo modo Ranked Rumble y corrección de audio en pasos.',
-    },
-    {
-      id: 'g_fortnite', title: 'Fortnite', genre: 'SHOOTER', serverId: 'fortnite',
-      logo: 'assets/86f25.png', cover: 'assets/bento-hardware.jpg',
-      version: 'v32.10 · Zero Build', status: 'installed', sizeGb: 68.2, hours: 95.2,
-      ping: '29 ms · NA-East', serverHealth: 'OPERATIVO',
-      patchNotes: 'Rotación de armas competitivas para VANTS Zero Build Cup y mejoras de rendimiento DirectX 12.',
-    },
-    {
-      id: 'g_helldivers', title: 'HELLDIVERS II', genre: 'SHOOTER', serverId: 'helldivers',
-      logo: 'assets/76331.png', cover: 'assets/hero-arena.jpg',
-      version: 'v1.001 · Escalation', status: 'available', sizeGb: 71.0, hours: 28.4,
-      ping: '41 ms · LATAM', serverHealth: 'OPERATIVO',
-      patchNotes: 'Nuevas estratagemas tácticas, biomas extremos y soporte cooperativo de escuadras VANTS.',
-    },
-    {
-      id: 'g_destiny2', title: 'DESTINY 2', genre: 'SHOOTER', serverId: 'destiny2',
-      logo: 'assets/31153.png', cover: 'assets/card-studio.jpg',
-      version: 'v8.1 · Revenant', status: 'available', sizeGb: 104.5, hours: 64.0,
-      ping: '38 ms · US-East', serverHealth: 'OPERATIVO',
-      patchNotes: 'Asaltos de temporada, balance PvP en Crisol y optimización de carga en SSD.',
-    },
-    {
-      id: 'g_minecraft', title: 'Minecraft', genre: 'SANDBOX', serverId: 'minecraft',
-      logo: 'assets/bb40f.png', cover: 'assets/898f1.png',
-      version: 'v1.21.4 · VANTS SMP', status: 'installed', sizeGb: 2.8, hours: 210.0,
-      ping: '19 ms · Nodo VANTS', serverHealth: 'OPERATIVO',
-      patchNotes: 'Acceso directo en 1 clic al servidor oficial VANTS SMP con shaders optimizados.',
-    },
+    { id: 'g_valorant', title: 'VALORANT', genre: 'SHOOTER', serverId: 'valorant', logo: 'assets/4cea5.png', cover: 'assets/hero-arena.jpg', version: 'PC', status: 'available', sizeGb: 0, hours: 0, ping: 'Sin conectar', serverHealth: 'DISPONIBLE', patchNotes: '' },
+    { id: 'g_apex', title: 'Apex Legends', genre: 'SHOOTER', serverId: 'apex', logo: 'assets/5e537.png', cover: 'assets/card-tournament.jpg', version: 'PC', status: 'available', sizeGb: 0, hours: 0, ping: 'Sin conectar', serverHealth: 'DISPONIBLE', patchNotes: '' },
+    { id: 'g_fortnite', title: 'Fortnite', genre: 'SHOOTER', serverId: 'fortnite', logo: 'assets/86f25.png', cover: 'assets/bento-hardware.jpg', version: 'PC', status: 'available', sizeGb: 0, hours: 0, ping: 'Sin conectar', serverHealth: 'DISPONIBLE', patchNotes: '' },
+    { id: 'g_helldivers', title: 'HELLDIVERS II', genre: 'SHOOTER', serverId: 'helldivers', logo: 'assets/76331.png', cover: 'assets/hero-arena.jpg', version: 'PC', status: 'available', sizeGb: 0, hours: 0, ping: 'Sin conectar', serverHealth: 'DISPONIBLE', patchNotes: '' },
+    { id: 'g_destiny2', title: 'DESTINY 2', genre: 'SHOOTER', serverId: 'destiny2', logo: 'assets/31153.png', cover: 'assets/card-studio.jpg', version: 'PC', status: 'available', sizeGb: 0, hours: 0, ping: 'Sin conectar', serverHealth: 'DISPONIBLE', patchNotes: '' },
+    { id: 'g_minecraft', title: 'Minecraft', genre: 'SANDBOX', serverId: 'minecraft', logo: 'assets/bb40f.png', cover: 'assets/898f1.png', version: 'PC', status: 'available', sizeGb: 0, hours: 0, ping: 'Sin conectar', serverHealth: 'DISPONIBLE', patchNotes: '' },
   ];
 }
 
 function defaultClips() {
-  return [
-    { id: 'c1', title: 'ACE 1v5 en Ascent · Final Split 03', game: 'VALORANT', author: 'Kripto_Jhoan', duration: '0:28', tag: 'ACE · 240 FPS', thumb: 'assets/hero-arena.jpg', likes: 42, liked: false, time: 'Hace 2 h' },
-    { id: 'c2', title: 'Clutch último anillo sin escudo', game: 'Apex Legends', author: 'Valkiria_IGL', duration: '0:41', tag: 'CLUTCH · 1080p60', thumb: 'assets/card-tournament.jpg', likes: 31, liked: true, time: 'Hace 5 h' },
-    { id: 'c3', title: 'Setup VANTS + Sniper doble headshot', game: 'Fortnite', author: 'NexoSniper', duration: '0:19', tag: 'CLIPPER AUTO', thumb: 'assets/bento-hardware.jpg', likes: 27, liked: false, time: 'Ayer' },
-  ];
+  return [];
 }
 
 let db = loadDb();
 if (!db.games) { db.games = defaultGames(); }
 if (!db.clips) { db.clips = defaultClips(); }
+if (!db.matches) { db.matches = []; }
 let saveTimer = null;
 function saveDb() {
   clearTimeout(saveTimer);
@@ -286,23 +182,52 @@ const server = http.createServer(async (req, res) => {
       user,
       games: db.games,
       clips: db.clips,
+      matches: db.matches || [],
       tournaments: db.tournaments,
       leaderboard: db.leaderboard,
       voiceRooms: db.voiceRooms,
       messages: db.messages,
       dms: db.dms,
       users: Object.values(db.users),
-      activitySeries: db.activitySeries || [
-        { day: 'Lun', msgs: 42, matches: 18, teams: 4 },
-        { day: 'Mar', msgs: 68, matches: 25, teams: 6 },
-        { day: 'Mié', msgs: 54, matches: 22, teams: 5 },
-        { day: 'Jue', msgs: 91, matches: 34, teams: 9 },
-        { day: 'Vie', msgs: 124, matches: 48, teams: 12 },
-        { day: 'Sáb', msgs: 168, matches: 62, teams: 16 },
-        { day: 'Hoy', msgs: 145, matches: 55, teams: 14 },
-      ],
+      activitySeries: [],
       onlineCount: Math.max(1, clients.size),
     });
+  }
+
+  if (p === '/api/matches/add' && req.method === 'POST') {
+    const body = await readBody(req);
+    const resType = body.res === 'loss' ? 'loss' : 'win';
+    const kills = Math.max(0, Number(body.kills) || 0);
+    const deaths = Math.max(0, Number(body.deaths) || 0);
+    const hs = Math.max(0, Math.min(100, Number(body.hs) || 0));
+    const acs = Math.max(0, Number(body.acs) || 0);
+    const rrNum = Number(body.rrDelta) || 0;
+    const match = {
+      id: 'mt_' + Date.now().toString(36),
+      res: resType,
+      label: resType === 'win' ? 'Victoria' : 'Derrota',
+      game: String(body.game || 'VALORANT').trim().slice(0, 28),
+      map: String(body.map || 'Mapa').trim().slice(0, 28),
+      score: String(body.score || '0 - 0').trim().slice(0, 16),
+      agent: String(body.agent || 'Jugador').trim().slice(0, 24),
+      weapon: String(body.weapon || '').trim().slice(0, 24),
+      color: resType === 'win' ? '#2dd4bf' : '#ef233c',
+      kills,
+      deaths,
+      hs: `${hs}%`,
+      hsNum: hs,
+      kd: deaths > 0 ? (kills / deaths).toFixed(2) : kills.toFixed(2),
+      avg: String(acs),
+      acsNum: acs,
+      pct: Math.max(10, Math.min(100, Math.round(acs / 3.5))),
+      rr: rrNum >= 0 ? `+${rrNum} RR` : `${rrNum} RR`,
+      season: 'Temporada 4 · Split Actual',
+      date: new Date().toLocaleDateString('es-VE'),
+    };
+    db.matches ||= [];
+    db.matches.unshift(match);
+    saveDb();
+    return json(res, 201, { match, matches: db.matches });
   }
 
   if (p === '/api/launcher/install' && req.method === 'POST') {
