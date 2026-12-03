@@ -5,6 +5,12 @@
   "observability": {
     "enabled": true
   },
+  "routes": [
+    {
+      "pattern": "track.vants.cc",
+      "custom_domain": true
+    }
+  ],
   "assets": {
     "directory": "."
   }
