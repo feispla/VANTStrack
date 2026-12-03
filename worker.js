@@ -628,8 +628,8 @@ export default {
       });
     }
 
-    const linkMatch = url.pathname.match(/^\/api\/link\/(steam|kick|epic|faceit|twitch|youtube)\/(start|callback)$/);
-    if (linkMatch && request.method === 'GET') {
+    const linkMatch = url.pathname.match(/^\/api\/link\/(steam|kick|epic|faceit|twitch|youtube)\/(start|callback|continue)$/);
+    if (linkMatch && (request.method === 'GET' || (linkMatch[1] === 'epic' && linkMatch[2] === 'continue' && request.method === 'POST'))) {
       const [, provider, action] = linkMatch;
       return handleNativeLinker(request, env, url, provider, action);
     }
@@ -973,6 +973,7 @@ const NATIVE_OAUTH_PROVIDERS = {
     authorize: 'https://www.epicgames.com/id/authorize',
     token: 'https://api.epicgames.dev/epic/oauth/v2/token',
     scope: 'basic_profile',
+    sendScopeInToken: true,
     pkce: false,
     basicAuth: true,
     clientId: (env) => env.EPIC_CLIENT_ID || 'xyza7891IVaFY1FBOCy1KYDvlzki0VZt',
@@ -1095,12 +1096,150 @@ async function saveVerifiedAccount(env, discordId, platform, handle, profileUrl,
   ).bind(String(discordId), platform, handle, profileUrl, source).run();
 }
 
+function escHtml(s) {
+  return String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function renderEpicContinuationPage({ continuationUrl, signedToken, origin, actionLabel, notice }) {
+  const act = escHtml(actionLabel || 'SCOPE_CONSENT');
+  const noticeHtml = notice ? `<div class="aviso">${escHtml(notice)}</div>` : '';
+  const step2 = signedToken
+    ? `<form method="POST" action="/api/link/epic/continue" style="margin:0">
+        <input type="hidden" name="token" value="${escHtml(signedToken)}">
+        <button type="submit" class="btn btn-primary">2. Ya acepté en Epic · Completar vinculación</button>
+      </form>`
+    : `<a class="btn btn-primary" href="${escHtml(origin)}/api/link/epic/start">2. Ya acepté en Epic · Reintentar vinculación</a>`;
+  const html = `<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Confirmar vinculación con Epic Games · VANTS TRACK</title>
+<style>
+  :root{color-scheme:dark}
+  body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0a0b0e;color:#f3f4f6;font-family:Inter,system-ui,-apple-system,sans-serif;padding:24px}
+  .card{width:100%;max-width:460px;background:#12141a;border:1px solid #242834;border-radius:16px;padding:28px;box-shadow:0 24px 60px rgba(0,0,0,.45)}
+  .tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#a5b4fc;background:rgba(99,102,241,.14);border:1px solid rgba(99,102,241,.3);padding:4px 10px;border-radius:999px;margin-bottom:14px}
+  h1{margin:0 0 10px;font-size:21px;line-height:1.25}
+  p{margin:0 0 18px;font-size:14px;line-height:1.55;color:#9ca3af}
+  .steps{display:grid;gap:10px;margin:18px 0}
+  .btn{display:block;width:100%;box-sizing:border-box;text-align:center;text-decoration:none;font:600 14px/1.2 inherit;padding:13px 16px;border-radius:10px;border:1px solid transparent;cursor:pointer}
+  .btn:hover{opacity:.92}
+  .btn-epic{background:#1f232e;color:#fff;border-color:#343a4c}
+  .btn-primary{background:#5865f2;color:#fff}
+  .aviso{background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.35);color:#fcd34d;border-radius:10px;padding:12px 14px;font-size:13px;line-height:1.45;margin-bottom:16px}
+  .foot{margin-top:16px;text-align:center}
+  .foot a{color:#9ca3af;font-size:13px;text-decoration:none}
+  .foot a:hover{color:#fff}
+</style>
+</head>
+<body>
+  <main class="card">
+    <div class="tag">Epic Games · ${act}</div>
+    <h1>Confirma los permisos en Epic Games</h1>
+    <p>Epic solicita una confirmación adicional antes de entregar tu cuenta a VANTS TRACK. Como la página de Epic termina en <strong>activate/complete</strong> sin redirigir de vuelta, mantén esta pestaña abierta:</p>
+    ${noticeHtml}
+    <div class="steps">
+      <a class="btn btn-epic" href="${escHtml(continuationUrl)}" target="_blank" rel="noopener noreferrer">1. Abrir confirmación en Epic Games ↗</a>
+      ${step2}
+    </div>
+    <div class="foot"><a href="${escHtml(origin)}/#perfil/cuentas">Cancelar y volver a VANTS TRACK</a></div>
+  </main>
+</body>
+</html>`;
+  return new Response(html, {
+    status: 200,
+    headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' },
+  });
+}
+
 async function handleNativeLinker(request, env, url, provider, action) {
   const cfg = NATIVE_OAUTH_PROVIDERS[provider];
   if (!cfg) return Response.redirect(`${url.origin}/?link_err=unsupported#perfil/cuentas`, 302);
   const cookies = parseCookies(request.headers.get('Cookie') || '');
   const sess = await verifySession(cookies[SESSION_COOKIE], env);
   const redirectUri = `${url.origin}/api/link/${provider}/callback`;
+  const effectiveScope = provider === 'epic' ? (env.EPIC_SCOPE || cfg.scope).trim() : cfg.scope;
+
+  // EPIC CONTINUATION_TOKEN BRIDGE (POST /api/link/epic/continue)
+  if (provider === 'epic' && action === 'continue') {
+    if (request.method !== 'POST') {
+      return Response.redirect(`${url.origin}/#perfil/cuentas`, 302);
+    }
+    const fd = await request.formData().catch(() => null);
+    const rawTok = fd ? fd.get('token') : null;
+    const cont = await verifySession(typeof rawTok === 'string' ? rawTok : '', env);
+    if (!cont || cont.provider !== 'epic_cont' || !cont.id || !cont.c) {
+      return Response.redirect(`${url.origin}/?link_err=epic_state#perfil/cuentas`, 302);
+    }
+    const cid = cfg.clientId(env);
+    const csec = cfg.clientSecret(env);
+    if (!cid || !csec) {
+      return Response.redirect(`${url.origin}/?link_setup=epic#perfil/cuentas`, 302);
+    }
+    const body = new URLSearchParams({
+      grant_type: 'continuation_token',
+      continuation_token: cont.c,
+      scope: effectiveScope,
+    });
+    const tokRes = await fetch(cfg.token, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        Accept: 'application/json',
+        Authorization: 'Basic ' + btoa(`${cid}:${csec}`),
+      },
+      body: body.toString(),
+    });
+    const tok = await tokRes.json().catch(() => ({}));
+    if (tokRes.ok && tok.access_token) {
+      const prof = await cfg.profile(tok.access_token, tok, env);
+      await saveVerifiedAccount(env, cont.id, 'epic', prof.handle, prof.profileUrl, 'epic_oauth');
+      return new Response(null, {
+        status: 302,
+        headers: {
+          Location: `${url.origin}/?linked=epic#perfil/cuentas`,
+          'Set-Cookie': cookieStr(LINK_STATE_COOKIE, '', 0),
+          'Cache-Control': 'no-store',
+        },
+      });
+    }
+    console.warn(JSON.stringify({
+      tipo: 'epic_continuation_retry',
+      status: tokRes.status,
+      error: tok.errorCode || tok.error || null,
+      correctiveAction: tok.correctiveAction || null,
+      hasContinuation: Boolean(tok.continuation),
+      hasContinuationUrl: Boolean(tok.continuationUrl),
+      desc: tok.errorDescription || tok.errorMessage || null,
+      scope: effectiveScope,
+    }));
+    const nextUrl = (typeof tok.continuationUrl === 'string' && /^https:\/\/(www\.)?epicgames\.com\//i.test(tok.continuationUrl))
+      ? tok.continuationUrl
+      : cont.u;
+    const nextCont = tok.continuation || cont.c;
+    const nextAct = tok.correctiveAction || cont.a || 'SCOPE_CONSENT';
+    if (typeof nextUrl === 'string' && /^https:\/\/(www\.)?epicgames\.com\//i.test(nextUrl)) {
+      const signedToken = await signSession({
+        id: cont.id,
+        provider: 'epic_cont',
+        c: nextCont,
+        u: nextUrl,
+        a: nextAct,
+        exp: Date.now() + 600_000,
+      }, env);
+      const detail = tok.errorDescription || tok.errorMessage || tok.correctiveAction || 'Aún falta confirmar los permisos en Epic.';
+      return renderEpicContinuationPage({
+        continuationUrl: nextUrl,
+        signedToken,
+        origin: url.origin,
+        actionLabel: nextAct,
+        notice: `Epic aún no confirmó el acceso (${detail}). Abre el Paso 1, acepta los permisos hasta ver la confirmación de Epic y vuelve a pulsar el Paso 2.`,
+      });
+    }
+    const codeErr = String(tok.errorCode || tok.error || tokRes.status).split('.').pop();
+    return Response.redirect(`${url.origin}/?link_err=${encodeURIComponent('epic_' + codeErr)}#perfil/cuentas`, 302);
+  }
 
   if (action === 'start') {
     if (!sess) {
@@ -1142,7 +1281,7 @@ async function handleNativeLinker(request, env, url, provider, action) {
     authUrl.searchParams.set('client_id', cid);
     authUrl.searchParams.set('response_type', 'code');
     authUrl.searchParams.set('redirect_uri', redirectUri);
-    authUrl.searchParams.set('scope', cfg.scope);
+    authUrl.searchParams.set('scope', effectiveScope);
     authUrl.searchParams.set('state', nonce);
     if (verifier) {
       authUrl.searchParams.set('code_challenge', await pkceChallenge(verifier));
@@ -1224,6 +1363,9 @@ async function handleNativeLinker(request, env, url, provider, action) {
       code,
       redirect_uri: redirectUri,
     });
+    if (cfg.sendScopeInToken && effectiveScope) {
+      body.set('scope', effectiveScope);
+    }
     const headers = {
       'Content-Type': 'application/x-www-form-urlencoded',
       Accept: 'application/json',
@@ -1246,11 +1388,28 @@ async function handleNativeLinker(request, env, url, provider, action) {
         status: tokRes.status,
         error: tok.errorCode || tok.error || null,
         correctiveAction: tok.correctiveAction || null,
+        hasContinuation: Boolean(tok.continuation),
         hasContinuationUrl: Boolean(tok.continuationUrl),
+        scope: effectiveScope,
         desc: tok.errorDescription || tok.errorMessage || null,
       }));
       if (provider === 'epic' && typeof tok.continuationUrl === 'string' && /^https:\/\/(www\.)?epicgames\.com\//i.test(tok.continuationUrl)) {
-        return Response.redirect(tok.continuationUrl, 302);
+        const signedToken = tok.continuation
+          ? await signSession({
+              id: sess.id,
+              provider: 'epic_cont',
+              c: tok.continuation,
+              u: tok.continuationUrl,
+              a: tok.correctiveAction || 'SCOPE_CONSENT',
+              exp: Date.now() + 600_000,
+            }, env)
+          : null;
+        return renderEpicContinuationPage({
+          continuationUrl: tok.continuationUrl,
+          signedToken,
+          origin: url.origin,
+          actionLabel: tok.correctiveAction,
+        });
       }
       const codeErr = String(tok.errorCode || tok.error || tokRes.status).split('.').pop();
       return Response.redirect(`${url.origin}/?link_err=${encodeURIComponent(provider + '_' + codeErr)}#perfil/cuentas`, 302);

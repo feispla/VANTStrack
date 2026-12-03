@@ -4,7 +4,14 @@
   "main": "worker.js",
   "compatibility_date": "2026-11-29",
   "observability": {
-    "enabled": true
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1,
+      "invocation_logs": true,
+      "persist": true
+    }
   },
   "vars": {
     "DISCORD_GUILD_ID": "1546641331927908472",
