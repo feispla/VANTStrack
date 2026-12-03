@@ -1,5 +1,5 @@
 /* =========================================================================
-   VANTS TRACKX — Architectural Redesign (Astro.build × TRACKX × Live Node SSE)
+   VANTS TRACK — Architectural Redesign (Astro.build × TRACKX × Live Node SSE)
    ========================================================================= */
 (() => {
   'use strict';
@@ -170,7 +170,7 @@
           { id: 'mt1', author: 'Host VANTS', color: '#ff1f3d', time: '09:00 am', lines: ['Inscripciones abiertas para Copa VANTS Split 04 y Arena Blitz Trios.'] },
         ],
         'vants:anuncios-circuito': [
-          { id: 'ma1', author: 'VANTS Staff', color: '#ff1f3d', time: 'Ayer', lines: ['Plataforma VANTS TRACKX activa con Perfil del Jugador, Integraciones y Dashboard operativo.'] },
+          { id: 'ma1', author: 'VANTS Staff', color: '#ff1f3d', time: 'Ayer', lines: ['Plataforma VANTS TRACK activa con Perfil del Jugador, Integraciones y Dashboard operativo.'] },
         ],
         'vants:clips-jugadas': [],
         'vants:buscar-equipo-lfg': [
@@ -448,7 +448,7 @@
     return `
     <header class="site-header">
       <div class="header-inner">
-        <button class="brand" data-page="games">${SVG.bolt}<span>VANTS TRACKX</span></button>
+        <button class="brand" data-page="games">${SVG.bolt}<span>VANTS TRACK</span></button>
         <nav class="main-nav" aria-label="Navegación principal">
           ${navItems.map(([k, lbl]) => `<button class="nav-link ${state.page === k ? 'active' : ''}" data-page="${k}">${lbl}</button>`).join('')}
         </nav>
@@ -502,7 +502,7 @@
     <footer class="site-footer">
       <div class="footer-grid">
         <div class="footer-col">
-          <div class="brand" style="margin-bottom:16px">${SVG.bolt}<span>VANTS TRACKX</span></div>
+          <div class="brand" style="margin-bottom:16px">${SVG.bolt}<span>VANTS TRACK</span></div>
           <button class="btn btn-red js-install-pwa" style="width:185px;margin-bottom:16px">${SVG.win} Descargar ahora</button>
           <div style="font-size:12px;color:var(--tx-3);margin-bottom:8px">Totalmente compatible</div>
           <div class="compliant-icons"><span>RIOT</span><span>EPIC</span><span>EA</span><span>STEAM</span></div>
@@ -518,7 +518,7 @@
         <div class="footer-col">
           <h4>Comunidad</h4>
           <button data-page="community">Discord VANTS HQ</button>
-          <button data-page="dashboard">Torneos LATAM</button>
+          <button data-pseason="comp">Torneos LATAM</button>
           <button class="js-open-clip">VANTS Clipper</button>
           <button class="js-open-auth">Perfil competitivo</button>
         </div>
@@ -528,7 +528,7 @@
         </div>
       </div>
       <div class="footer-bottom">
-        <span>VANTS TRACKX · Launcher & Game Tracker</span>
+        <span>VANTS TRACK · Launcher & Game Tracker</span>
         <span>Español (LATAM)</span>
         <span>Términos de servicio · Privacidad</span>
       </div>
@@ -703,7 +703,7 @@
 
       <!-- Performance Section (Exact TRACKX Image 2) -->
       <section class="perf-wrap">
-        <h2 class="perf-title">Desata tu potencial competitivo con VANTS TRACKX</h2>
+        <h2 class="perf-title">Desata tu potencial competitivo con VANTS TRACK</h2>
         <div class="chip-rows">
           ${chips.map((c) => `<button class="subtle-chip ${state.perfTab === c ? 'active' : ''}" data-ptab="${c}">${c}</button>`).join('')}
         </div>

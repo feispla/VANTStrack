@@ -1,7 +1,7 @@
 {
-  "name": "VANTS PC Launcher",
-  "short_name": "VANTS",
-  "description": "Launcher competitivo VANTS PC con biblioteca de juegos, parches, Clipper, Dashboard y comunidad en tiempo real.",
+  "name": "VANTS TRACK",
+  "short_name": "VANTS TRACK",
+  "description": "Plataforma y launcher competitivo VANTS TRACK con perfil del jugador, tracker, integraciones, dashboard y comunidad.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#060608",

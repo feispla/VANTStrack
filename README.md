@@ -1,4 +1,4 @@
-# VANTS TRACKX
+# VANTS TRACK
 
 Plataforma web y launcher de escritorio (PWA) para seguimiento competitivo de juegos, **Perfil del Jugador**, integraciones estilo Astro, dashboard de rendimiento y comunidad en tiempo real.
 
@@ -32,7 +32,7 @@ http://localhost:8766
 ├── server.js              # Servidor HTTP + API REST + SSE sin dependencias
 ├── manifest.webmanifest   # Manifiesto PWA para instalación en escritorio
 ├── sw.js                  # Service Worker para caché del shell
-├── css/studio.css         # Sistema de diseño oscuro VANTS TRACKX
+├── css/studio.css         # Sistema de diseño oscuro VANTS TRACK
 ├── js/studio.js           # Lógica de vistas, perfil, tracker, filtros y SSE
 └── assets/                # Arte visual, íconos SVG y recursos gráficos
 ```

@@ -1,4 +1,4 @@
-const CACHE = 'vants-trackx-v5';
+const CACHE = 'vants-track-v6';
 const SHELL = ['/', '/index.html', '/css/studio.css', '/js/studio.js', '/manifest.webmanifest'];
 
 self.addEventListener('install', (e) => {
