@@ -690,10 +690,33 @@ h1, h2, h3, h4 { font-family: var(--f-display); margin: 0; letter-spacing: -0.02
 .prof-tabs { display: flex; gap: 4px; }
 .prof-tab {
   position: relative; height: 48px; padding: 0 14px; font-size: 13.5px; font-weight: 500; color: var(--tx-3);
+  display: inline-flex; align-items: center; text-decoration: none; cursor: pointer;
 }
 .prof-tab:hover { color: #fff; }
 .prof-tab.active { color: #fff; }
 .prof-tab.active::after { content: ''; position: absolute; left: 10px; right: 10px; bottom: 0; height: 2px; background: var(--red); }
+
+.season-row, .game-hist-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 11px 0; border-bottom: 1px solid var(--line-soft); font-size: 13px;
+}
+.season-row:last-child, .game-hist-row:last-child { border-bottom: 0; }
+.season-row b, .game-hist-row b { color: #fff; display: block; }
+.season-row small, .game-hist-row small { color: var(--tx-3); font-size: 11.5px; }
+
+.tourney-card {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  padding: 14px 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg);
+}
+.tourney-card:hover { border-color: var(--line-hi); }
+.tourney-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; font-family: var(--f-mono); font-size: 11.5px; color: var(--tx-3); }
+.t-badge {
+  display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 4px;
+  font-family: var(--f-mono); font-size: 11px; font-weight: 600;
+  border: 1px solid rgba(45,212,191,.35); background: rgba(45,212,191,.1); color: var(--teal);
+}
+.t-badge.gold { border-color: rgba(245,166,35,.4); background: rgba(245,166,35,.12); color: #f5a623; }
+.t-badge.red { border-color: rgba(239,35,60,.4); background: rgba(239,35,60,.12); color: #ff6b7d; }
 
 .prof-main { padding: 36px 0 72px; display: flex; flex-direction: column; gap: 28px; }
 .prof-grid { display: grid; grid-template-columns: 340px 1fr; gap: 24px; align-items: start; }

@@ -119,7 +119,44 @@
     return res.json();
   }
 
+  const PROFILE_HASH = { s4: '#perfil/temporada-4', overall: '#perfil/historial', comp: '#perfil/torneos' };
+  const PAGE_HASH = {
+    games: '#juegos',
+    tracker: '#tracker',
+    profile: '#perfil/temporada-4',
+    integrations: '#integraciones',
+    dashboard: '#dashboard',
+    community: '#comunidad',
+  };
+
+  function getTargetHash() {
+    if (state.page === 'profile') return PROFILE_HASH[state.profileSeason] || '#perfil/temporada-4';
+    return PAGE_HASH[state.page] || '#juegos';
+  }
+
+  function syncHash() {
+    const h = getTargetHash();
+    if (window.location.hash !== h) history.replaceState(null, '', h);
+  }
+
+  function applyHashRoute(shouldRender = true) {
+    const h = (window.location.hash || '').toLowerCase();
+    if (h === '#juegos') state.page = 'games';
+    else if (h === '#tracker') state.page = 'tracker';
+    else if (h === '#integraciones') state.page = 'integrations';
+    else if (h === '#dashboard') state.page = 'dashboard';
+    else if (h === '#comunidad') state.page = 'community';
+    else if (h === '#perfil/historial') { state.page = 'profile'; state.profileSeason = 'overall'; }
+    else if (h === '#perfil/torneos') { state.page = 'profile'; state.profileSeason = 'comp'; }
+    else if (h === '#perfil' || h === '#perfil/temporada-4') { state.page = 'profile'; state.profileSeason = 's4'; }
+    else syncHash();
+    if (shouldRender) render();
+  }
+
+  window.addEventListener('hashchange', () => applyHashRoute(true));
+
   async function bootstrap() {
+    applyHashRoute(false);
     try {
       const d = await api('/api/bootstrap');
       state.user = d.user || state.user;
@@ -130,9 +167,10 @@
       state.voiceRooms = d.voiceRooms || {};
       state.messagesByKey = d.messages || {};
       state.activitySeries = d.activitySeries || [];
+      syncHash();
       render();
       connectSSE();
-    } catch { render(); }
+    } catch { syncHash(); render(); }
   }
 
   function connectSSE() {
@@ -580,6 +618,31 @@
     { res: 'loss', label: 'Derrota', map: 'Sunset', score: '10 - 13', agent: 'S', color: '#a855f7', kills: 14, hs: '39%', kd: '0.88', avg: '198.2', pct: 42, rr: '-16 RR' },
   ];
 
+  const SEASON_HISTORY = [
+    { id: 's4', name: 'Temporada 4 · Split Actual', rank: 'Radiante · 2480 RR', record: '98W - 54L', wr: '64.2%', kd: '1.48', acs: '274' },
+    { id: 's3', name: 'Temporada 3 · Split 02', rank: 'Inmortal III · 2310 RR', record: '86W - 55L', wr: '61.0%', kd: '1.41', acs: '261' },
+    { id: 's2', name: 'Temporada 2 · Split 01', rank: 'Inmortal II · 2040 RR', record: '74W - 49L', wr: '60.2%', kd: '1.36', acs: '249' },
+    { id: 's1', name: 'Temporada 1 · Lanzamiento', rank: 'Diamante III · 1780 RR', record: '62W - 40L', wr: '60.8%', kd: '1.31', acs: '238' },
+  ];
+
+  const CAREER_MATCHES = [
+    { res: 'win', label: 'Victoria', game: 'VALORANT', map: 'Ascent', score: '13 - 8', agent: 'J', color: '#14c6d4', kills: 24, hs: '55%', kd: '1.84', avg: '322.2', pct: 84, rr: '+24 RR' },
+    { res: 'win', label: 'Victoria', game: 'Apex Legends', map: 'World\'s Edge', score: '#1 · Squad', agent: 'H', color: '#7c3aed', kills: 11, hs: '38%', kd: '3.67', avg: '2,480 DMG', pct: 92, rr: '+185 LP' },
+    { res: 'win', label: 'Victoria', game: 'VALORANT', map: 'Bind', score: '13 - 10', agent: 'C', color: '#7cff3a', kills: 21, hs: '48%', kd: '1.42', avg: '286.4', pct: 74, rr: '+19 RR' },
+    { res: 'loss', label: 'Derrota', game: 'VALORANT', map: 'Haven', score: '9 - 13', agent: 'R', color: '#ef233c', kills: 16, hs: '41%', kd: '0.94', avg: '214.0', pct: 46, rr: '-14 RR' },
+    { res: 'win', label: 'Victoria', game: 'Fortnite', map: 'Ranked Zero Build', score: '#1 · Crown', agent: 'F', color: '#3b82f6', kills: 9, hs: '44%', kd: '4.50', avg: '1,910 DMG', pct: 88, rr: '+34%' },
+    { res: 'win', label: 'Victoria', game: 'VALORANT', map: 'Split', score: '13 - 4', agent: 'O', color: '#f5a623', kills: 19, hs: '62%', kd: '2.11', avg: '341.8', pct: 91, rr: '+27 RR' },
+    { res: 'loss', label: 'Derrota', game: 'Apex Legends', map: 'Storm Point', score: '#6 · Trios', agent: 'W', color: '#ef233c', kills: 4, hs: '29%', kd: '1.00', avg: '940 DMG', pct: 38, rr: '-20 LP' },
+    { res: 'win', label: 'Victoria', game: 'VALORANT', map: 'Lotus', score: '13 - 11', agent: 'J', color: '#14c6d4', kills: 26, hs: '44%', kd: '1.63', avg: '308.5', pct: 80, rr: '+22 RR' },
+  ];
+
+  const TOURNEY_HISTORY = [
+    { name: 'Copa VANTS Split 04 · LATAM', game: 'VALORANT', place: '1er Lugar', prize: '$1,500 USD', badge: 'gold', date: 'Nov 2026' },
+    { name: 'Liga VANTS Norte · Playoffs S3', game: 'VALORANT', place: '2do Lugar', prize: '$950 USD', badge: 'teal', date: 'Sep 2026' },
+    { name: 'Invitational Caracas 5v5', game: 'VALORANT', place: 'Campeón · MVP', prize: '$1,200 USD', badge: 'gold', date: 'Jul 2026' },
+    { name: 'Arena Blitz Open Cup', game: 'Apex Legends', place: 'Top 3', prize: '$600 USD', badge: 'red', date: 'May 2026' },
+  ];
+
   function renderProfilePage() {
     const vp = state.viewedPlayer;
     const isMe = !vp;
@@ -619,78 +682,31 @@
           rrPct: Math.min(98, Math.round((vp.rr / 2800) * 100)),
         };
 
+    const season = state.profileSeason || 's4';
     const filteredMatches = PROFILE_MATCHES.filter((m) => state.profileMatchFilter === 'all' || m.res === state.profileMatchFilter);
+    const filteredCareer = CAREER_MATCHES.filter((m) => state.profileMatchFilter === 'all' || m.res === state.profileMatchFilter);
     const totalHours = state.games.reduce((a, g) => a + Number(g.hours || 0), 0).toFixed(1);
     const playerClips = state.clips.slice(0, 3);
     const agents = AGENT_STATS.VALORANT;
+    const lbPos = state.leaderboard.find((r) => r.player === p.handle)?.pos || (vp ? vp.pos : 4);
 
-    return `
-    <section class="prof-banner">
-      <div class="container">
-        <div class="prof-head">
-          <div class="prof-id">
-            <div class="prof-av-wrap">
-              <div class="prof-av" style="background:${p.color}">
-                ${p.avatar ? `<img src="${p.avatar}" alt="${esc(p.handle)}">` : esc(p.handle.charAt(0).toUpperCase())}
-              </div>
-              <span class="prof-online" title="En línea"></span>
-            </div>
-            <div>
-              <div class="prof-name-row">
-                <h1>${esc(p.handle)}</h1>
-                <span class="prof-tag">${esc(p.tag)}</span>
-                ${SVG.verified}
-                <span class="prof-pill red">${esc(p.team)}</span>
-                <span class="prof-pill">${esc(p.mainRole)}</span>
-              </div>
-              <p class="prof-bio">${esc(p.bio)}</p>
-              <div class="prof-meta">
-                <span>Región: <b>${esc(p.region)}</b></span>
-                <span>Rango máximo: <b>${esc(p.peakRank)}</b></span>
-                <span>Horas registradas: <b>${totalHours} h</b></span>
-                <span>Torneos activos: <b>${state.tournaments.length}</b></span>
-              </div>
-            </div>
-          </div>
+    let tabBody = '';
 
-          <div class="prof-actions">
-            ${isMe
-              ? `<button class="btn btn-red btn-sm js-open-auth">Editar perfil</button>
-                 <button class="btn btn-outline btn-sm js-share-profile">Compartir perfil</button>
-                 <button class="btn btn-outline btn-sm js-open-clip">Subir clip</button>`
-              : `<button class="btn btn-red btn-sm js-my-profile">Volver a mi perfil</button>
-                 <button class="btn btn-outline btn-sm js-share-profile">Copiar ID</button>`}
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <div class="prof-tabs-bar">
-      <div class="prof-tabs-inner">
-        <div class="prof-tabs">
-          <button class="prof-tab ${state.profileSeason === 's4' ? 'active' : ''}" data-pseason="s4">Temporada 4 · Split Actual</button>
-          <button class="prof-tab ${state.profileSeason === 'overall' ? 'active' : ''}" data-pseason="overall">Historial General</button>
-          <button class="prof-tab ${state.profileSeason === 'comp' ? 'active' : ''}" data-pseason="comp">Torneos VANTS</button>
-        </div>
-        <button class="btn btn-outline btn-sm" data-page="tracker">Abrir Tracker de Juegos</button>
-      </div>
-    </div>
-
-    <main class="container prof-main">
+    if (season === 's4') {
+      tabBody = `
       <div class="kpi-row" style="margin-bottom:0">
-        <div class="kpi-box"><small>Winrate</small><b>${esc(p.wr)}</b><span>Top 4% LATAM</span></div>
+        <div class="kpi-box"><small>Winrate · Split 04</small><b>${esc(p.wr)}</b><span>Top 4% LATAM</span></div>
         <div class="kpi-box"><small>K/D Ratio</small><b>${esc(p.kd)}</b><span>Últimas 30 partidas</span></div>
         <div class="kpi-box"><small>Headshot %</small><b>${esc(p.hs)}</b><span>Precisión verificada</span></div>
         <div class="kpi-box"><small>Avg. Combat Score</small><b>${esc(p.acs)}</b><span>Impacto por ronda</span></div>
       </div>
 
       <div class="prof-grid">
-        <!-- Left Column: Rank, Shots, Agents, Weapons, Achievements -->
         <div class="prof-col">
           <div class="rank-card">
             <div style="display:flex;justify-content:space-between;align-items:center">
               <span style="font-size:12px;font-weight:600;color:var(--tx-3);text-transform:uppercase;font-family:var(--f-mono)">Rango competitivo</span>
-              <span class="prof-pill red">${state.profileSeason === 's4' ? 'SPLIT 04' : state.profileSeason === 'comp' ? 'TORNEOS' : 'GLOBAL'}</span>
+              <span class="prof-pill red">SPLIT 04</span>
             </div>
             <div class="rank-hero">
               <div class="rank-gem">${SVG.diamond}</div>
@@ -746,13 +762,12 @@
           </div>
         </div>
 
-        <!-- Right Column: Match History + Top Agents + Player Clips -->
         <div class="prof-col">
           <div class="matte-card">
             <div class="match-filter-bar">
               <div>
-                <h3>Historial de Partidas</h3>
-                <p class="matte-sub" style="margin-top:4px">Rendimiento reciente verificado por el adaptador de partidas</p>
+                <h3>Historial de Partidas · Temporada 4</h3>
+                <p class="matte-sub" style="margin-top:4px">Rendimiento del Split actual verificado por el adaptador de partidas</p>
               </div>
               <div class="mf-pills">
                 <button class="subtle-chip ${state.profileMatchFilter === 'all' ? 'active' : ''}" data-mfilter="all">Todas</button>
@@ -820,7 +835,241 @@
             </div>
           </div>
         </div>
+      </div>`;
+    } else if (season === 'overall') {
+      tabBody = `
+      <div class="kpi-row" style="margin-bottom:0">
+        <div class="kpi-box"><small>Partidas Totales</small><b>518</b><span>4 temporadas registradas</span></div>
+        <div class="kpi-box"><small>Winrate Global</small><b>61.8%</b><span>320 victorias · 198 derrotas</span></div>
+        <div class="kpi-box"><small>K/D de Carrera</small><b>1.41</b><span>Promedio multi-juego</span></div>
+        <div class="kpi-box"><small>Horas Registradas</small><b>${totalHours} h</b><span>Sincronizadas en Launcher</span></div>
       </div>
+
+      <div class="prof-grid">
+        <div class="prof-col">
+          <div class="matte-card">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <h3>Trayectoria por Temporada</h3>
+              <span class="prof-pill">GLOBAL</span>
+            </div>
+            <div>
+              ${SEASON_HISTORY.map((s) => `
+                <div class="season-row">
+                  <div>
+                    <b>${esc(s.name)}</b>
+                    <small>${esc(s.rank)} · ${esc(s.record)}</small>
+                  </div>
+                  <div class="weapon-stats">
+                    <span>${esc(s.wr)} WR</span>
+                    KD ${esc(s.kd)} · ACS ${esc(s.acs)}
+                  </div>
+                </div>`).join('')}
+            </div>
+          </div>
+
+          <div class="matte-card">
+            <h3>Actividad por Juego</h3>
+            <div>
+              ${state.games.map((g) => `
+                <div class="game-hist-row">
+                  <div>
+                    <b>${esc(g.title)}</b>
+                    <small>${g.hours || 0} h · ${g.status === 'installed' ? 'Instalado' : 'Disponible'}</small>
+                  </div>
+                  <button class="btn btn-outline btn-sm" data-open-game="${g.id}">Ver Tracker</button>
+                </div>`).join('')}
+            </div>
+          </div>
+        </div>
+
+        <div class="prof-col">
+          <div class="matte-card">
+            <div class="match-filter-bar">
+              <div>
+                <h3>Historial General Multi-Juego</h3>
+                <p class="matte-sub" style="margin-top:4px">Registro consolidado de partidas en todos los títulos conectados a VANTS</p>
+              </div>
+              <div class="mf-pills">
+                <button class="subtle-chip ${state.profileMatchFilter === 'all' ? 'active' : ''}" data-mfilter="all">Todas</button>
+                <button class="subtle-chip ${state.profileMatchFilter === 'win' ? 'active' : ''}" data-mfilter="win">Victorias</button>
+                <button class="subtle-chip ${state.profileMatchFilter === 'loss' ? 'active' : ''}" data-mfilter="loss">Derrotas</button>
+              </div>
+            </div>
+
+            <div class="match-list" style="border:0;padding:0">
+              ${filteredCareer.map((m) => `
+                <div class="match-row">
+                  <div class="m-av" style="background:${m.color}">${m.agent}</div>
+                  <div class="m-res ${m.res}"><b>${m.label}</b><small>${esc(m.game)} · ${esc(m.map)} (${m.score})</small></div>
+                  <div>
+                    <div class="m-stats-top">
+                      <div><b>${m.kills}</b><span>Kills</span></div>
+                      <div><b>${m.hs}</b><span>HS</span></div>
+                      <div><b>${m.kd}</b><span>KD</span></div>
+                      <div><b>${m.avg}</b><span>Impacto</span></div>
+                      <div style="margin-left:auto"><b style="color:${m.res === 'win' ? 'var(--teal)' : '#ff6b7d'}">${m.rr}</b><span>Progreso</span></div>
+                    </div>
+                    <div class="m-thin-bar">
+                      <div class="${m.res === 'win' ? 'pos' : 'neg'}" style="width:${m.pct}%"></div>
+                    </div>
+                  </div>
+                </div>`).join('')}
+            </div>
+          </div>
+        </div>
+      </div>`;
+    } else {
+      tabBody = `
+      <div class="kpi-row" style="margin-bottom:0">
+        <div class="kpi-box"><small>Torneos Abiertos</small><b>${state.tournaments.length}</b><span>Circuito VANTS Split 04</span></div>
+        <div class="kpi-box"><small>Títulos Ganados</small><b>3</b><span>Circuito Oficial LATAM</span></div>
+        <div class="kpi-box"><small>Premios Acumulados</small><b>$4,250</b><span>USD verificados</span></div>
+        <div class="kpi-box"><small>Posición Circuito</small><b>#${lbPos}</b><span>Tabla Ranked LATAM</span></div>
+      </div>
+
+      <div class="prof-grid">
+        <div class="prof-col">
+          <div class="matte-card">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <h3>Escuadra Oficial</h3>
+              <span class="prof-pill red">ACTIVA</span>
+            </div>
+            <div class="rank-kv" style="margin-top:4px">
+              <div><span>Equipo</span><b>${esc(p.team)}</b></div>
+              <div><span>Rol</span><b>${esc(p.mainRole)}</b></div>
+              <div><span>Anti-Cheat</span><b style="color:var(--teal)">Verificado</b></div>
+              <div><span>Región</span><b>${esc(p.region)}</b></div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+              <button class="btn btn-red btn-sm js-open-create-t">+ Crear Torneo</button>
+              <button class="btn btn-outline btn-sm js-go-tourney-chat">Sala #torneos-activos</button>
+              <button class="btn btn-outline btn-sm" data-page="dashboard">Dashboard HQ</button>
+            </div>
+          </div>
+
+          <div class="matte-card">
+            <h3>Palmarés Reciente</h3>
+            <div>
+              ${TOURNEY_HISTORY.map((th) => `
+                <div class="season-row">
+                  <div>
+                    <b>${esc(th.name)}</b>
+                    <small>${esc(th.game)} · ${esc(th.date)}</small>
+                  </div>
+                  <div class="weapon-stats">
+                    <span class="t-badge ${th.badge}">${esc(th.place)}</span>
+                    <div style="margin-top:4px">${esc(th.prize)}</div>
+                  </div>
+                </div>`).join('')}
+            </div>
+          </div>
+        </div>
+
+        <div class="prof-col">
+          <div class="matte-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+              <div>
+                <h3>Torneos VANTS Abiertos</h3>
+                <p class="matte-sub" style="margin-top:4px">Inscribe a ${esc(p.team)} en vivo y sincroniza brackets con el servidor</p>
+              </div>
+              <button class="btn btn-outline btn-sm" data-page="dashboard">Gestionar todos</button>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:12px">
+              ${state.tournaments.map((t) => `
+                <div class="tourney-card">
+                  <div>
+                    <b style="font-size:15px;color:#fff;display:block">${esc(t.title)}</b>
+                    <div class="tourney-meta">
+                      <span>${esc(t.game)}</span>
+                      <span>·</span>
+                      <span style="color:var(--teal);font-weight:600">${esc(t.prize)}</span>
+                      <span>·</span>
+                      <span>${(t.teams || []).length}/${t.slotsMax} equipos</span>
+                    </div>
+                  </div>
+                  <div style="display:flex;gap:8px;align-items:center">
+                    <button class="btn btn-red btn-sm" data-join-t="${t.id}">Inscribir equipo</button>
+                  </div>
+                </div>`).join('')}
+            </div>
+          </div>
+
+          <div class="matte-card">
+            <h3>Tabla Ranked del Circuito</h3>
+            <table class="stat-table">
+              <thead><tr><th>#</th><th>Jugador</th><th>Equipo</th><th>WR</th><th>RR</th><th></th></tr></thead>
+              <tbody>
+                ${state.leaderboard.map((r) => `
+                  <tr>
+                    <td style="font-family:var(--f-mono);color:var(--red);font-weight:700">#${r.pos}</td>
+                    <td style="color:#fff;font-weight:500">${esc(r.player)}</td>
+                    <td>${esc(r.team)}</td>
+                    <td>${esc(r.wr)}</td>
+                    <td style="font-family:var(--f-mono);color:var(--teal);font-weight:600">${r.rr}</td>
+                    <td style="text-align:right"><button class="btn btn-outline btn-sm" data-inspect-player="${esc(r.player)}">Ver perfil</button></td>
+                  </tr>`).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>`;
+    }
+
+    return `
+    <section class="prof-banner">
+      <div class="container">
+        <div class="prof-head">
+          <div class="prof-id">
+            <div class="prof-av-wrap">
+              <div class="prof-av" style="background:${p.color}">
+                ${p.avatar ? `<img src="${p.avatar}" alt="${esc(p.handle)}">` : esc(p.handle.charAt(0).toUpperCase())}
+              </div>
+              <span class="prof-online" title="En línea"></span>
+            </div>
+            <div>
+              <div class="prof-name-row">
+                <h1>${esc(p.handle)}</h1>
+                <span class="prof-tag">${esc(p.tag)}</span>
+                ${SVG.verified}
+                <span class="prof-pill red">${esc(p.team)}</span>
+                <span class="prof-pill">${esc(p.mainRole)}</span>
+              </div>
+              <p class="prof-bio">${esc(p.bio)}</p>
+              <div class="prof-meta">
+                <span>Región: <b>${esc(p.region)}</b></span>
+                <span>Rango máximo: <b>${esc(p.peakRank)}</b></span>
+                <span>Horas registradas: <b>${totalHours} h</b></span>
+                <span>Torneos activos: <b>${state.tournaments.length}</b></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="prof-actions">
+            ${isMe
+              ? `<button class="btn btn-red btn-sm js-open-auth">Editar perfil</button>
+                 <button class="btn btn-outline btn-sm js-share-profile">Compartir perfil</button>
+                 <button class="btn btn-outline btn-sm js-open-clip">Subir clip</button>`
+              : `<button class="btn btn-red btn-sm js-my-profile">Volver a mi perfil</button>
+                 <button class="btn btn-outline btn-sm js-share-profile">Copiar ID</button>`}
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="prof-tabs-bar">
+      <div class="prof-tabs-inner">
+        <nav class="prof-tabs" aria-label="Secciones del perfil">
+          <a href="#perfil/temporada-4" class="prof-tab ${season === 's4' ? 'active' : ''}" data-pseason="s4">Temporada 4 · Split Actual</a>
+          <a href="#perfil/historial" class="prof-tab ${season === 'overall' ? 'active' : ''}" data-pseason="overall">Historial General</a>
+          <a href="#perfil/torneos" class="prof-tab ${season === 'comp' ? 'active' : ''}" data-pseason="comp">Torneos VANTS</a>
+        </nav>
+        <button class="btn btn-outline btn-sm" data-page="tracker">Abrir Tracker de Juegos</button>
+      </div>
+    </div>
+
+    <main class="container prof-main">
+      ${tabBody}
     </main>
     ${renderFooter()}`;
   }
@@ -1250,7 +1499,8 @@
     const t = e.target;
     if (t.classList.contains('js-close-modal') || t.closest('button.js-close-modal')) { state.modal = null; renderModals(); return; }
     if (t.closest('.js-open-auth')) { state.modal = 'auth'; renderModals(); return; }
-    if (t.closest('.js-my-profile')) { state.viewedPlayer = null; state.page = 'profile'; window.scrollTo(0, 0); render(); return; }
+    if (t.closest('.js-my-profile')) { state.viewedPlayer = null; state.page = 'profile'; syncHash(); window.scrollTo(0, 0); render(); return; }
+    if (t.closest('.js-go-tourney-chat')) { state.channelId = 'torneos-activos'; state.page = 'community'; syncHash(); window.scrollTo(0, 0); render(); return; }
     if (t.closest('.js-share-profile')) {
       const name = state.viewedPlayer ? state.viewedPlayer.player : `${state.user.handle} ${state.user.tag || '#VANTS'}`;
       navigator.clipboard?.writeText(name).catch(() => {});
@@ -1262,12 +1512,21 @@
       const found = state.leaderboard.find((x) => x.player === ip.dataset.inspectPlayer);
       state.viewedPlayer = found || null;
       state.page = 'profile';
+      state.profileSeason = 's4';
+      syncHash();
       window.scrollTo(0, 0);
       render();
       return;
     }
     const ps = t.closest('[data-pseason]');
-    if (ps) { state.profileSeason = ps.dataset.pseason; render(); return; }
+    if (ps) {
+      e.preventDefault();
+      state.profileSeason = ps.dataset.pseason;
+      const targetHash = PROFILE_HASH[state.profileSeason] || '#perfil/temporada-4';
+      if (window.location.hash !== targetHash) history.pushState(null, '', targetHash);
+      render();
+      return;
+    }
     const mf = t.closest('[data-mfilter]');
     if (mf) { state.profileMatchFilter = mf.dataset.mfilter; render(); return; }
     if (t.closest('.js-open-clip')) { state.modal = 'new-clip'; renderModals(); return; }
@@ -1284,10 +1543,10 @@
     }
 
     const pg = t.closest('[data-page]');
-    if (pg) { state.page = pg.dataset.page; window.scrollTo(0, 0); render(); return; }
+    if (pg) { state.page = pg.dataset.page; syncHash(); window.scrollTo(0, 0); render(); return; }
 
     const og = t.closest('[data-open-game]');
-    if (og) { state.selectedGameId = og.dataset.openGame; state.page = 'tracker'; window.scrollTo(0, 0); render(); return; }
+    if (og) { state.selectedGameId = og.dataset.openGame; state.page = 'tracker'; syncHash(); window.scrollTo(0, 0); render(); return; }
 
     const play = t.closest('[data-play-game]');
     if (play) {
