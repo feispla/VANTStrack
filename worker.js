@@ -29,9 +29,13 @@ export default {
     // 1. Real ValoTracker Ranking + Discord Server Rank Distribution (live from int.vants.cc + D1 integ_valotracker)
     if (url.pathname === '/api/valotracker' && request.method === 'GET') {
       try {
+        const intFetch = (p) => env.INT_SERVICE
+          ? env.INT_SERVICE.fetch('https://int.vants.cc' + p).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+          : fetch('https://int.vants.cc' + p, { cf: { cacheTtl: 60 } }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+
         const [rankRes, statusRes] = await Promise.all([
-          fetch('https://int.vants.cc/valorant/ranking', { cf: { cacheTtl: 60 } }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
-          fetch('https://int.vants.cc/valorant/estado', { cf: { cacheTtl: 60 } }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+          intFetch('/valorant/ranking'),
+          intFetch('/valorant/estado'),
         ]);
 
         let distribution = [];

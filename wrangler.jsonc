@@ -16,6 +16,12 @@
       "database_id": "11e5d82c-307b-44ba-9682-501d8df593d3"
     }
   ],
+  "services": [
+    {
+      "binding": "INT_SERVICE",
+      "service": "vants-integraciones"
+    }
+  ],
   "routes": [
     {
       "pattern": "track.vants.cc",
