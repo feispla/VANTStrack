@@ -1,12 +1,16 @@
-const CACHE = 'vants-track-v7';
-const SHELL = ['/', '/index.html', '/css/studio.css', '/js/studio.js', '/manifest.webmanifest'];
+const CACHE = 'vants-track-v8';
+const SHELL = ['/', '/index.html', '/css/studio.css?v=8', '/js/studio.js?v=8', '/manifest.webmanifest'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
-  e.waitUntil(self.clients.claim());
+  e.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
 });
 
 self.addEventListener('fetch', (e) => {

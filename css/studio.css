@@ -1,5 +1,5 @@
 /* =========================================================================
-   VANTS TRACK — High-Craft Architectural Dark UI (Astro.build × TRACKX)
+   VANTS TRACK — High-Craft Architectural Dark UI (Astro.build × TRACK)
    Zero visual clutter, crisp 1px hairlines, generous whitespace, pure SVGs.
    ========================================================================= */
 :root {
@@ -43,7 +43,7 @@ h1, h2, h3, h4 { font-family: var(--f-display); margin: 0; letter-spacing: -0.02
 ::-webkit-scrollbar-thumb { background: #262933; border-radius: 99px; }
 ::-webkit-scrollbar-thumb:hover { background: #373b49; }
 
-/* ====================== Global Navbar (Astro + TRACKX) ====================== */
+/* ====================== Global Navbar (Astro + TRACK) ====================== */
 .site-header {
   position: sticky; top: 0; z-index: 40;
   background: rgba(7, 8, 11, 0.88); backdrop-filter: blur(14px);
@@ -81,7 +81,7 @@ h1, h2, h3, h4 { font-family: var(--f-display); margin: 0; letter-spacing: -0.02
 }
 .live-badge i { width: 6px; height: 6px; border-radius: 50%; background: var(--teal); }
 
-/* Sub-bar: Global Game Switcher (TRACKX Tier) */
+/* Sub-bar: Global Game Switcher (TRACK Tier) */
 .game-strip {
   background: #0a0b0f; border-bottom: 1px solid var(--line);
 }
@@ -148,7 +148,7 @@ h1, h2, h3, h4 { font-family: var(--f-display); margin: 0; letter-spacing: -0.02
   max-width: 600px; margin: 16px auto 0; font-size: 16px; line-height: 1.6; color: var(--tx-2);
 }
 
-/* ====================== Page 1: TRACKX Home / All Games ====================== */
+/* ====================== Page 1: TRACK Home / All Games ====================== */
 .container { max-width: 1200px; margin: 0 auto; padding: 0 32px; }
 .home-top {
   background: radial-gradient(60% 80% at 20% 0%, rgba(239, 35, 60, 0.12), transparent 65%), var(--bg);
@@ -175,7 +175,7 @@ h1, h2, h3, h4 { font-family: var(--f-display); margin: 0; letter-spacing: -0.02
 .section-bar h2 { font-size: 20px; font-weight: 600; color: #fff; display: inline-flex; align-items: baseline; gap: 14px; }
 .section-bar small { font-family: var(--f-body); font-size: 13px; font-weight: 400; color: var(--tx-3); }
 
-/* 5-Column Vertical 3:4 Poster Grid (Exact TRACKX Image 1) */
+/* 5-Column Vertical 3:4 Poster Grid (Exact TRACK Image 1) */
 .poster-grid {
   display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 22px;
   margin-bottom: 72px;
@@ -220,7 +220,7 @@ h1, h2, h3, h4 { font-family: var(--f-display); margin: 0; letter-spacing: -0.02
 .poster-title b { font-size: 14px; font-weight: 600; color: var(--tx-1); }
 .poster-title span { font-size: 11.5px; color: var(--tx-3); font-family: var(--f-mono); }
 
-/* ====================== Page 2: TRACKX Game Tracker (Images 2 & 3) ====================== */
+/* ====================== Page 2: TRACK Game Tracker (Images 2 & 3) ====================== */
 .tx-banner {
   position: relative; border-bottom: 1px solid var(--line);
   background-size: cover; background-position: center; overflow: hidden;
@@ -261,7 +261,7 @@ h1, h2, h3, h4 { font-family: var(--f-display); margin: 0; letter-spacing: -0.02
 }
 .tx-inline-stats b { color: #fff; font-weight: 600; }
 
-/* 3 Staggered Translucent Podium Cards (Exact TRACKX Image 3) */
+/* 3 Staggered Translucent Podium Cards (Exact TRACK Image 3) */
 .podium-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: end; }
 .pod-card {
   background: rgba(19, 21, 27, 0.78); backdrop-filter: blur(12px);
@@ -292,7 +292,7 @@ h1, h2, h3, h4 { font-family: var(--f-display); margin: 0; letter-spacing: -0.02
 }
 .pod-foot:hover { background: var(--red); color: #fff; border-color: var(--red); }
 
-/* 2-Column Statistics & Training Videos (Exact TRACKX Image 3) */
+/* 2-Column Statistics & Training Videos (Exact TRACK Image 3) */
 .tx-section { padding: 52px 0; }
 .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
 .matte-card {
@@ -346,7 +346,7 @@ h1, h2, h3, h4 { font-family: var(--f-display); margin: 0; letter-spacing: -0.02
 }
 .dot-pill i { width: 6px; height: 6px; border-radius: 50%; }
 
-/* The Latest — 3 Tall Editorial Cards (Exact TRACKX Image 3) */
+/* The Latest — 3 Tall Editorial Cards (Exact TRACK Image 3) */
 .latest-head { text-align: center; margin: 12px 0 26px; font-size: 16px; color: var(--tx-3); }
 .latest-head b { color: #fff; font-weight: 600; margin-right: 8px; }
 .latest-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
@@ -364,7 +364,7 @@ h1, h2, h3, h4 { font-family: var(--f-display); margin: 0; letter-spacing: -0.02
 .latest-cap small { font-family: var(--f-mono); font-size: 11px; color: var(--teal); text-transform: uppercase; }
 .latest-cap b { display: block; font-size: 16px; margin-top: 4px; color: #fff; }
 
-/* Performance Section (Exact TRACKX Image 2) */
+/* Performance Section (Exact TRACK Image 2) */
 .perf-wrap {
   border-top: 1px solid var(--line); padding: 64px 0 56px;
 }
@@ -574,7 +574,7 @@ h1, h2, h3, h4 { font-family: var(--f-display); margin: 0; letter-spacing: -0.02
 .kpi-box b { font-family: var(--f-display); font-size: 32px; color: #fff; }
 .kpi-box span { font-size: 12px; color: var(--teal); }
 
-/* ====================== Editorial Footer (Exact TRACKX Images 1 & 2) ====================== */
+/* ====================== Editorial Footer (Exact TRACK Images 1 & 2) ====================== */
 .site-footer {
   background: var(--bg-black); border-top: 1px solid var(--line); padding: 56px 0 32px;
 }

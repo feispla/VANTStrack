@@ -1,5 +1,5 @@
 /* =========================================================================
-   VANTS TRACK — Architectural Redesign (Astro.build × TRACKX × Live Node SSE)
+   VANTS TRACK — Architectural Redesign (Astro.build × TRACK × Live Node SSE)
    ========================================================================= */
 (() => {
   'use strict';
@@ -125,7 +125,7 @@
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); state.deferredInstall = e; render(); });
 
   // ---------- Cloudflare Pages Static Mode Fallback (localStorage) ----------
-  const STATIC_KEY = 'vants.trackx.static.v1';
+  const STATIC_KEY = 'vants.track.static.v1';
   function seedStaticDb() {
     return {
       user: { ...state.user },
@@ -543,7 +543,7 @@
     </footer>`;
   }
 
-  // ---------- Page 1: Juegos (Exact TRACKX Image 1) ----------
+  // ---------- Page 1: Juegos (Exact TRACK Image 1) ----------
   function renderGamesPage() {
     const games = state.games.slice();
     if (state.gameSort === 'hours') games.sort((a, b) => b.hours - a.hours);
@@ -600,7 +600,7 @@
     ${renderFooter()}`;
   }
 
-  // ---------- Page 2: Tracker & Performance (Exact TRACKX Images 2 & 3) ----------
+  // ---------- Page 2: Tracker & Performance (Exact TRACK Images 2 & 3) ----------
   function renderTrackerPage() {
     const g = state.games.find((x) => x.id === state.selectedGameId) || state.games[0];
     if (!g) return '';
@@ -709,7 +709,7 @@
         </div>
       </section>
 
-      <!-- Performance Section (Exact TRACKX Image 2) -->
+      <!-- Performance Section (Exact TRACK Image 2) -->
       <section class="perf-wrap">
         <h2 class="perf-title">Desata tu potencial competitivo con VANTS TRACK</h2>
         <div class="chip-rows">
