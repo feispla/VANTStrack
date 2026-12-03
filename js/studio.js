@@ -1428,7 +1428,6 @@
           <div class="prof-actions">
             ${isMe
               ? `<button class="btn btn-red btn-sm js-open-auth">Editar perfil</button>
-                 <button class="btn btn-outline btn-sm js-open-photo">${SVG.camera} Cambiar foto</button>
                  <button class="btn btn-outline btn-sm js-share-profile">Compartir</button>
                  <button class="btn btn-outline btn-sm js-open-clip">Subir clip</button>`
               : `<button class="btn btn-red btn-sm js-my-profile">Volver a mi perfil</button>
