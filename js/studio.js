@@ -130,6 +130,18 @@
     modal: null,
     photoDraft: null,
     rankDraft: null,
+    discordDraft: null,
+    discordServer: {
+      name: 'VANTS Discord',
+      tag: 'Servidor oficial',
+      desc: 'Conecta tu servidor real de Discord para mostrar tu perfil, invitación oficial y miembros conectados en vivo.',
+      inviteUrl: '',
+      guildId: '',
+      icon: 'assets/672d9.svg',
+      iconBg: '#5865f2',
+      banner: 'assets/hero-arena.jpg',
+    },
+    discordWidget: null,
     token: localStorage.getItem('vants.token') || '',
     user: {
       handle: 'Jugador', tag: '#VANTS', rank: 'Sin clasificar', rankTier: 0, rankRr: 0, peakRank: 'Sin registro',
@@ -281,6 +293,35 @@
   // Hydrate user immediately on script load so UI never flashes default before bootstrap
   const hydratedUser = loadSavedUser();
   if (hydratedUser) state.user = { ...state.user, ...hydratedUser };
+
+  // ---------- Permanent Discord Server Profile Storage + Live Widget Sync ----------
+  const DISCORD_KEY = 'vants.track.discord.v1';
+  try {
+    const savedSrv = localStorage.getItem(DISCORD_KEY);
+    if (savedSrv) state.discordServer = { ...state.discordServer, ...JSON.parse(savedSrv) };
+  } catch {}
+
+  function saveDiscordServer(srv) {
+    state.discordServer = { ...state.discordServer, ...srv };
+    try { localStorage.setItem(DISCORD_KEY, JSON.stringify(state.discordServer)); } catch {}
+  }
+
+  async function syncDiscordWidget(guildId) {
+    const id = String(guildId || '').trim();
+    if (!/^\d{15,22}$/.test(id)) { state.discordWidget = null; return null; }
+    try {
+      const res = await fetch(`https://discord.com/api/guilds/${id}/widget.json`);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      state.discordWidget = data;
+      render();
+      return data;
+    } catch {
+      state.discordWidget = null;
+      return null;
+    }
+  }
+  if (state.discordServer.guildId) syncDiscordWidget(state.discordServer.guildId);
 
   let staticDbCache = null;
   function getStaticDb() {
@@ -1818,29 +1859,74 @@
     ${renderFooter()}`;
   }
 
-  // ---------- Page 5: Comunidad (Clean Full-Width Real-Time SSE Chat) ----------
+  // ---------- Page 5: Comunidad (Discord Server Profile + Real-Time Chat) ----------
   function renderCommunityPage() {
     const channels = [
-      { id: 'sala-general', name: 'sala-general', topic: 'Chat principal de la comunidad VANTS LATAM' },
+      { id: 'sala-general', name: 'sala-general', topic: 'Chat principal de la comunidad' },
       { id: 'torneos-activos', name: 'torneos-activos', topic: 'Brackets, inscripciones y avisos de torneos' },
-      { id: 'anuncios-circuito', name: 'anuncios-circuito', topic: 'Comunicados oficiales de VANTS' },
+      { id: 'anuncios-circuito', name: 'anuncios-circuito', topic: 'Comunicados oficiales del servidor' },
       { id: 'clips-jugadas', name: 'clips-jugadas', topic: 'Highlights compartidos desde VANTS Clipper' },
       { id: 'buscar-equipo-lfg', name: 'buscar-equipo-lfg', topic: 'Encuentra escuadra 5v5 y scrims' },
     ];
     const activeCh = channels.find((c) => c.id === state.channelId) || channels[0];
     const msgs = state.messagesByKey[`vants:${activeCh.id}`] || [];
+    const srv = state.discordServer;
+    const wg = state.discordWidget;
+    const srvName = wg?.name || srv.name || 'VANTS Discord';
+    const inviteLink = srv.inviteUrl || wg?.instant_invite || '';
+    const voiceTotal = Object.values(state.voiceRooms).reduce((a, b) => a + b.length, 0);
+    const isCustomIco = srv.icon && srv.icon !== 'assets/672d9.svg';
+    const myRank = getRankMeta(state.user.rankTier, state.user.rank);
 
     return `
     <div class="comm-layout">
       <aside class="comm-side">
-        <div>
-          <div class="comm-group-ttl">Canales de texto</div>
-          ${channels.map((c) => `<button class="comm-btn ${c.id === activeCh.id ? 'active' : ''}" data-ch="${c.id}">${SVG.hash} ${esc(c.name)}</button>`).join('')}
+        <div class="srv-card">
+          <div class="srv-banner" style="background-image:url('${esc(srv.banner || 'assets/hero-arena.jpg')}')"></div>
+          <div class="srv-body">
+            <div class="srv-top-row">
+              <div class="srv-ico ${isCustomIco ? 'full-img' : ''}" style="background:${esc(srv.iconBg || '#5865f2')}">
+                <img src="${srv.icon || 'assets/672d9.svg'}" alt="${esc(srvName)}">
+              </div>
+              <div class="srv-title">
+                <b>${esc(srvName)} ${SVG.verified}</b>
+                <small>${esc(srv.tag || 'Servidor Discord')}</small>
+              </div>
+            </div>
+            <div class="srv-stats">
+              ${wg ? `<span><i></i>${wg.presence_count || 0} en línea</span>` : `<span><i></i>${voiceTotal} en voz</span>`}
+              <span><i class="blurple"></i>${channels.length} canales</span>
+            </div>
+            <div class="srv-actions">
+              <button class="btn btn-outline btn-sm js-open-discord-srv" style="height:30px;font-size:12px">Perfil servidor</button>
+              ${inviteLink
+                ? `<a href="${esc(inviteLink)}" target="_blank" rel="noopener" class="btn btn-discord btn-sm" style="height:30px;font-size:12px;text-decoration:none">Unirse</a>`
+                : `<button class="btn btn-discord btn-sm js-open-discord-srv" style="height:30px;font-size:12px">Conectar</button>`}
+            </div>
+          </div>
         </div>
-        <div>
-          <div class="comm-group-ttl">Salas de voz</div>
-          ${Object.entries(state.voiceRooms).map(([room, users]) => `
-            <button class="comm-btn" data-vc="${esc(room)}">${SVG.mic} ${esc(room)} <span style="margin-left:auto;font-family:var(--f-mono);font-size:11px;color:var(--teal)">${users.length}</span></button>`).join('')}
+
+        <div class="comm-side-scroll">
+          <div>
+            <div class="comm-group-ttl">Canales de texto</div>
+            ${channels.map((c) => `<button class="comm-btn ${c.id === activeCh.id ? 'active' : ''}" data-ch="${c.id}">${SVG.hash} ${esc(c.name)}</button>`).join('')}
+          </div>
+          <div>
+            <div class="comm-group-ttl">Salas de voz</div>
+            ${Object.entries(state.voiceRooms).map(([room, users]) => `
+              <button class="comm-btn" data-vc="${esc(room)}">${SVG.mic} ${esc(room)} <span style="margin-left:auto;font-family:var(--f-mono);font-size:11px;color:var(--teal)">${users.length}</span></button>`).join('')}
+          </div>
+        </div>
+
+        <div class="comm-user-dock">
+          <div class="comm-user-av" style="background:${state.user.color || '#ef233c'}">
+            ${state.user.avatar ? `<img src="${state.user.avatar}" alt="${esc(state.user.handle)}">` : esc((state.user.handle || 'J').charAt(0).toUpperCase())}
+          </div>
+          <div class="comm-user-meta">
+            <b>${esc(state.user.handle)}</b>
+            <span><img src="${myRank.icon}" alt="${esc(myRank.name)}">${esc(state.user.rank || 'Sin clasificar')}</span>
+          </div>
+          <button class="btn btn-outline btn-sm js-my-profile" style="height:28px;padding:0 9px;font-size:11.5px">Perfil</button>
         </div>
       </aside>
 
@@ -1872,6 +1958,24 @@
       </main>
 
       <aside class="comm-side right">
+        <div class="srv-info-box">
+          <div class="comm-group-ttl" style="padding:0">Perfil del Servidor</div>
+          <p>${esc(srv.desc || 'Configura el perfil de tu servidor de Discord.')}</p>
+          ${inviteLink
+            ? `<a href="${esc(inviteLink)}" target="_blank" rel="noopener" class="btn btn-discord btn-sm" style="text-decoration:none;width:100%">Abrir invitación de Discord</a>`
+            : `<button class="btn btn-outline btn-sm js-open-discord-srv" style="width:100%">Configurar servidor Discord</button>`}
+        </div>
+
+        ${wg?.members?.length ? `
+        <div>
+          <div class="comm-group-ttl">Discord en línea (${wg.presence_count || wg.members.length})</div>
+          ${wg.members.slice(0, 12).map((mb) => `
+            <div class="srv-member-row">
+              <img src="${esc(mb.avatar_url)}" alt="${esc(mb.username)}">
+              <span>${esc(mb.username)}</span>
+            </div>`).join('')}
+        </div>` : ''}
+
         <div>
           <div class="comm-group-ttl">Tabla Ranked</div>
           ${state.leaderboard.length
@@ -1893,7 +1997,40 @@
     if (!state.modal) { root.innerHTML = ''; return; }
     let html = '';
 
-    if (state.modal === 'rank-picker') {
+    if (state.modal === 'discord-srv') {
+      const ds = state.discordDraft || { ...state.discordServer };
+      const isCustom = ds.icon && ds.icon !== 'assets/672d9.svg';
+      html = `
+      <div class="modal-bg js-close-modal">
+        <form class="modal-box" id="discord-srv-form" style="width:min(480px,100%)">
+          <h3>Perfil del Servidor de Discord</h3>
+          <p>Personaliza tu servidor o conecta tu Server ID real (con Widget activado en Discord) para mostrar miembros en línea en vivo.</p>
+          <div class="av-modal-preview">
+            <div class="srv-ico ${isCustom ? 'full-img' : ''}" style="width:58px;height:58px;border:2px solid var(--line-hi);background:${esc(ds.iconBg || '#5865f2')}">
+              <img src="${ds.icon || 'assets/672d9.svg'}" alt="Ícono del servidor">
+            </div>
+            <div style="display:flex;flex-direction:column;gap:6px;flex:1">
+              <label class="btn btn-discord btn-sm" style="width:fit-content;cursor:pointer">
+                ${SVG.camera} Subir logo del servidor
+                <input id="srv-icon-input" type="file" accept="image/*" style="display:none">
+              </label>
+              <span style="font-size:11.5px;color:var(--tx-3)">PNG, JPG o WebP · Se ajusta a 192×192</span>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:1.3fr 0.7fr;gap:10px">
+            <div class="f-grp"><label>Nombre del servidor</label><input id="ds-name" required maxlength="36" value="${esc(ds.name || '')}" placeholder="Ej. VANTS Discord"></div>
+            <div class="f-grp"><label>Subtítulo / Tag</label><input id="ds-tag" maxlength="24" value="${esc(ds.tag || '')}" placeholder="Ej. Comunidad Oficial"></div>
+          </div>
+          <div class="f-grp"><label>Enlace de invitación de Discord</label><input id="ds-invite" maxlength="120" value="${esc(ds.inviteUrl || '')}" placeholder="https://discord.gg/tu-servidor"></div>
+          <div class="f-grp"><label>ID del Servidor de Discord (opcional · Widget en vivo)</label><input id="ds-guild" maxlength="24" value="${esc(ds.guildId || '')}" placeholder="Ej. 123456789012345678"></div>
+          <div class="f-grp"><label>Descripción del servidor</label><textarea id="ds-desc" rows="2" maxlength="180">${esc(ds.desc || '')}</textarea></div>
+          <div class="modal-foot">
+            <button type="button" class="btn btn-outline js-close-modal">Cancelar</button>
+            <button type="submit" class="btn btn-discord">Guardar servidor</button>
+          </div>
+        </form>
+      </div>`;
+    } else if (state.modal === 'rank-picker') {
       const draft = state.rankDraft || { tier: getRankMeta(state.user.rankTier, state.user.rank).tier, rr: state.user.rankRr || 0 };
       const selMeta = getRankMeta(draft.tier);
       html = `
@@ -2124,6 +2261,54 @@
       reader.readAsDataURL(file);
     });
 
+    $('#srv-icon-input')?.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const size = 192;
+          const cv = document.createElement('canvas');
+          cv.width = size; cv.height = size;
+          const ctx = cv.getContext('2d');
+          const side = Math.min(img.width, img.height);
+          ctx.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, size, size);
+          const dataUrl = cv.toDataURL('image/jpeg', 0.88);
+          state.discordDraft = { ...(state.discordDraft || state.discordServer), icon: dataUrl };
+          renderModals();
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    $('#discord-srv-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const draft = state.discordDraft || state.discordServer;
+      const guildId = $('#ds-guild').value.trim();
+      const inviteRaw = $('#ds-invite').value.trim();
+      const inviteUrl = inviteRaw && !/^https?:\/\//i.test(inviteRaw) ? 'https://' + inviteRaw : inviteRaw;
+      saveDiscordServer({
+        name: $('#ds-name').value.trim() || 'VANTS Discord',
+        tag: $('#ds-tag').value.trim() || 'Servidor Discord',
+        desc: $('#ds-desc').value.trim(),
+        inviteUrl,
+        guildId,
+        icon: draft.icon || 'assets/672d9.svg',
+      });
+      state.discordDraft = null;
+      state.modal = null;
+      if (guildId) {
+        const wg = await syncDiscordWidget(guildId);
+        toast(wg ? `Servidor sincronizado en vivo: ${wg.name}` : 'Perfil guardado (activa el Widget en ajustes de Discord para ver miembros en vivo)');
+      } else {
+        state.discordWidget = null;
+        toast('Perfil del servidor de Discord guardado');
+      }
+      render();
+    });
+
     $('#rank-picker-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const tier = Number(state.rankDraft?.tier ?? getRankMeta(state.user.rankTier, state.user.rank).tier) || 0;
@@ -2297,8 +2482,14 @@
   // ---------- Delegated Clicks ----------
   document.addEventListener('click', async (e) => {
     const t = e.target;
-    if (t.classList.contains('modal-bg') || t.closest('button.js-close-modal')) { state.modal = null; state.photoDraft = null; state.rankDraft = null; renderModals(); return; }
+    if (t.classList.contains('modal-bg') || t.closest('button.js-close-modal')) { state.modal = null; state.photoDraft = null; state.rankDraft = null; state.discordDraft = null; renderModals(); return; }
     if (t.closest('.js-open-auth')) { state.modal = 'auth'; renderModals(); return; }
+    if (t.closest('.js-open-discord-srv')) {
+      state.discordDraft = { ...state.discordServer };
+      state.modal = 'discord-srv';
+      renderModals();
+      return;
+    }
     if (t.closest('.js-open-rank-picker')) {
       state.rankDraft = { tier: getRankMeta(state.user.rankTier, state.user.rank).tier, rr: state.user.rankRr || 0 };
       state.modal = 'rank-picker';

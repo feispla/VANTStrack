@@ -525,13 +525,87 @@ h1, h2, h3, h4 { font-family: var(--f-display); margin: 0; letter-spacing: -0.02
 
 /* ====================== Page 4: Comunidad (Live SSE Chat) & Dashboard ====================== */
 .comm-layout {
-  display: grid; grid-template-columns: 260px 1fr 260px; height: calc(100vh - 73px);
+  display: grid; grid-template-columns: 272px 1fr 272px; height: calc(100vh - 73px);
 }
 .comm-side {
   background: #0a0b0f; border-right: 1px solid var(--line);
-  display: flex; flex-direction: column; overflow-y: auto; padding: 18px 14px; gap: 18px;
+  display: flex; flex-direction: column; min-height: 0; padding: 0; gap: 0;
 }
-.comm-side.right { border-right: 0; border-left: 1px solid var(--line); }
+.comm-side.right { border-right: 0; border-left: 1px solid var(--line); padding: 16px 14px; gap: 18px; overflow-y: auto; }
+.comm-side-scroll {
+  flex: 1; overflow-y: auto; padding: 14px 12px; display: flex; flex-direction: column; gap: 18px;
+}
+
+/* Discord Server Profile Card */
+.srv-card {
+  border-bottom: 1px solid var(--line); background: #0d0f15; flex: none;
+}
+.srv-banner {
+  position: relative; height: 82px; background-size: cover; background-position: center;
+  overflow: hidden;
+}
+.srv-banner::after {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(180deg, rgba(10,11,15,.15) 0%, rgba(13,15,21,.96) 100%);
+}
+.srv-body { padding: 0 14px 14px; position: relative; }
+.srv-top-row {
+  display: flex; align-items: flex-end; gap: 10px; margin-top: -26px; margin-bottom: 10px;
+}
+.srv-ico {
+  width: 48px; height: 48px; border-radius: 14px; flex: none; overflow: hidden;
+  border: 3px solid #0d0f15; display: grid; place-items: center; padding: 8px;
+  background: #5865f2; box-shadow: 0 6px 18px rgba(0,0,0,.45);
+}
+.srv-ico.full-img { padding: 0; }
+.srv-ico img { width: 100%; height: 100%; object-fit: cover; }
+.srv-title { min-width: 0; padding-bottom: 2px; }
+.srv-title b {
+  display: flex; align-items: center; gap: 5px; font-size: 14.5px; color: #fff;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.srv-title small { font-size: 11px; color: var(--tx-3); display: block; margin-top: 2px; }
+.srv-stats {
+  display: flex; align-items: center; gap: 12px; font-family: var(--f-mono);
+  font-size: 11px; color: var(--tx-2); margin-bottom: 10px;
+}
+.srv-stats span { display: inline-flex; align-items: center; gap: 5px; }
+.srv-stats i { width: 7px; height: 7px; border-radius: 50%; background: var(--teal); }
+.srv-stats i.blurple { background: #5865f2; }
+.srv-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+.btn-discord {
+  background: #5865f2; color: #fff; border: 1px solid #5865f2;
+}
+.btn-discord:hover { background: #4752c4; border-color: #4752c4; }
+
+.comm-user-dock {
+  flex: none; padding: 10px 12px; border-top: 1px solid var(--line); background: #08090d;
+  display: flex; align-items: center; gap: 10px;
+}
+.comm-user-av {
+  position: relative; width: 34px; height: 34px; border-radius: 50%; flex: none;
+  display: grid; place-items: center; font-weight: 700; font-size: 13px; color: #fff;
+  overflow: hidden;
+}
+.comm-user-av img { width: 100%; height: 100%; object-fit: cover; }
+.comm-user-meta { min-width: 0; flex: 1; }
+.comm-user-meta b { display: block; font-size: 13px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.comm-user-meta span {
+  display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--tx-3);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.comm-user-meta span img { width: 14px; height: 14px; object-fit: contain; flex: none; }
+
+.srv-info-box {
+  padding: 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface);
+  display: flex; flex-direction: column; gap: 10px;
+}
+.srv-info-box p { margin: 0; font-size: 12.5px; color: var(--tx-2); line-height: 1.5; }
+.srv-member-row {
+  display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 6px;
+  font-size: 12.5px; color: var(--tx-1);
+}
+.srv-member-row img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; }
 .comm-group-ttl {
   font-family: var(--f-mono); font-size: 10.5px; font-weight: 600; letter-spacing: 0.06em;
   text-transform: uppercase; color: var(--tx-3); padding: 0 10px 6px;
