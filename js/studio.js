@@ -379,17 +379,17 @@
     return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
   }
 
-  // Automatic sync: keeps user's profile & VALORANT rank synced live with Discord ValoTracker on every visit
+  // Automatic sync: ONLY refreshes authenticated user's Discord profile (zero spoofing/impersonation)
   function autoSyncMyDiscordRank(members) {
     if (!Array.isArray(members) || !members.length) return;
-    let me = null;
-    if (state.user.discordId) {
-      me = members.find((m) => String(m.id) === String(state.user.discordId));
+    // Refresh viewedPlayer if currently inspecting a Discord member
+    if (state.viewedPlayer?.discordId) {
+      const fresh = members.find((m) => String(m.id) === String(state.viewedPlayer.discordId));
+      if (fresh) state.viewedPlayer = buildDiscordProfile(fresh);
     }
-    if (!me && state.user.handle && state.user.handle !== 'Jugador') {
-      const h = normMatch(state.user.handle);
-      me = members.find((m) => normMatch(m.displayName) === h || normMatch(m.username) === h || (m.vantsNick && normMatch(m.vantsNick) === h));
-    }
+    // Never auto-claim or sync a Discord profile unless authenticated via signed Discord OAuth2 session
+    if (!state.auth.authenticated || !state.user.discordId) return;
+    const me = members.find((m) => String(m.id) === String(state.user.discordId));
     if (!me) return;
 
     const r = me.rank || {};
@@ -402,7 +402,6 @@
     const nextPeak = tid >= prevPeakTier && tid > 0 ? nextRank : (state.user.peakRank || (tid > 0 ? nextRank : 'Sin registro'));
 
     const changed =
-      state.user.discordId !== String(me.id) ||
       state.user.discordUsername !== me.username ||
       Number(state.user.rankTier) !== tid ||
       state.user.rank !== nextRank ||
@@ -417,18 +416,12 @@
       rankTier: tid,
       rankRr: 0,
       rank: nextRank,
-      rankSource: 'ValoTracker',
+      rankSource: tid > 0 ? 'ValoTracker' : 'Discord',
       peakRank: nextPeak,
       region: nextRegion,
       avatar: nextAvatar,
     };
     if (changed) saveUserLocally(state.user);
-
-    // Refresh viewedPlayer if currently inspecting a Discord member
-    if (state.viewedPlayer?.discordId) {
-      const fresh = members.find((m) => String(m.id) === String(state.viewedPlayer.discordId));
-      if (fresh) state.viewedPlayer = buildDiscordProfile(fresh);
-    }
   }
 
   function buildDiscordProfile(mb, explicitPos) {
@@ -462,37 +455,6 @@
         ? `Jugando ${mb.activity} en Discord · Miembro verificado de ${state.discordGuildLive?.name || 'VANTS Creators'}.`
         : `Perfil sincronizado automáticamente desde ${state.discordGuildLive?.name || 'VANTS Creators'} en Discord${mb.username ? ` (@${mb.username})` : ''}.`,
     };
-  }
-
-  async function linkDiscordMemberAsMe(mb) {
-    if (!mb) return;
-    const r = mb.rank || {};
-    const tid = Number(r.tier_id ?? mb.tier_id) || 0;
-    const tierName = r.tier || mb.tier || 'Sin clasificar';
-    const d = await api('/api/profile/update', {
-      handle: mb.displayName || mb.player || state.user.handle,
-      tag: mb.username ? `@${mb.username}` : '#DISCORD',
-      avatar: mb.avatar || state.user.avatar,
-      color: r.color || mb.roleColor || '#5865f2',
-      team: state.discordGuildLive?.name || state.discordServer.name || 'VANTS Creators',
-      mainRole: mb.role || state.user.mainRole || 'Competidor',
-      region: r.region || mb.region || 'LATAM',
-      rankTier: tid,
-      rankRr: 0,
-      rank: tierName,
-      peakRank: tid > 0 ? tierName : 'Sin registro',
-      rankSource: 'ValoTracker',
-      discordId: String(mb.id || mb.discord_id || ''),
-      discordUsername: mb.username || '',
-      discordRoles: mb.roles || [],
-      bio: `Miembro oficial de ${state.discordGuildLive?.name || 'VANTS Creators'} · Rango sincronizado automáticamente vía Discord ValoTracker.`,
-    });
-    state.user = d.user;
-    saveUserLocally(d.user);
-    state.viewedPlayer = null;
-    state.modal = null;
-    toast(`Perfil vinculado automáticamente: ${d.user.handle} (${d.user.rank})`);
-    render();
   }
 
   syncDiscordWidget(state.discordServer.guildId);
@@ -544,7 +506,21 @@
             discordAuthed: true,
           };
           saveUserLocally(state.user);
-          if (loginOk) toast(`Sesión iniciada con Discord: ${state.user.handle} (${state.user.rank})`);
+          if (loginOk) toast(`Sesión verificada con Discord: ${state.user.handle} (${state.user.rank})`);
+        } else if (state.user.discordId || state.user.discordAuthed || state.user.rankSource === 'ValoTracker') {
+          // Enforce real OAuth2 verification: unauthenticated visitors cannot hold a claimed Discord profile
+          state.user = {
+            ...state.user,
+            discordId: '',
+            discordUsername: '',
+            discordRoles: [],
+            discordAuthed: false,
+            rankTier: 0,
+            rankRr: 0,
+            rank: 'Sin clasificar',
+            rankSource: '',
+          };
+          saveUserLocally(state.user);
         }
         if (authSetup) {
           state.modal = 'rank-picker';
@@ -1247,7 +1223,7 @@
                     </div>`).join('')}
                 </div>`
               : `<div class="empty-box"><b>Sincronizando ValoTracker...</b><p>Los rangos reales de tu servidor de Discord se muestran aquí automáticamente.</p></div>`}
-            <button class="card-foot-link js-open-rank-picker">Vincular mi perfil de Discord</button>
+            <button class="card-foot-link ${state.auth.authenticated ? 'js-my-profile' : 'js-discord-login'}">${state.auth.authenticated ? 'Ver mi perfil verificado' : 'Iniciar sesión con Discord para reclamar tu perfil'}</button>
           </div>
 
           <div class="matte-card">
@@ -1287,7 +1263,9 @@
             </div>
             <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
               <span class="vt-source-pill">${state.discordMembers.length || vt.totalDiscord || 0} miembros en vivo</span>
-              <button class="btn btn-discord btn-sm js-open-rank-picker">Vincular mi perfil</button>
+              ${state.auth.authenticated
+                ? '<button class="btn btn-outline btn-sm js-my-profile">Mi perfil verificado</button>'
+                : `<button class="btn btn-discord btn-sm js-discord-login">${SVG.discord} Entrar con Discord</button>`}
             </div>
           </div>
           ${(() => {
@@ -1553,7 +1531,9 @@
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
               <span style="font-size:12px;font-weight:600;color:var(--tx-3);text-transform:uppercase;font-family:var(--f-mono)">Rango VALORANT</span>
               ${isMe
-                ? '<button class="btn btn-discord btn-sm js-open-rank-picker" style="height:26px;padding:0 10px;font-size:11.5px">Sincronizar Discord</button>'
+                ? (state.auth.authenticated
+                    ? '<span class="vt-source-pill">Verificado · Discord</span>'
+                    : `<button class="btn btn-discord btn-sm js-discord-login" style="height:26px;padding:0 10px;font-size:11.5px">${SVG.discord} Entrar con Discord</button>`)
                 : '<span class="vt-source-pill">Automático · ValoTracker</span>'}
             </div>
             <div class="rank-hero">
@@ -1564,9 +1544,9 @@
                 <b style="font-size:18px;display:block;color:${rankMeta.tier > 0 ? '#fff' : 'var(--tx-2)'}">${esc(p.rank)}</b>
                 <span style="font-size:12px;color:var(--tx-3)">${!isMe
                   ? (rankMeta.tier > 0 ? 'Sincronizado automáticamente vía ValoTracker · Discord' : 'Miembro de VANTS Creators sin rol de rango aún')
-                  : (state.user.discordId
+                  : (state.auth.authenticated
                       ? `Automático · Discord ValoTracker${state.user.discordUsername ? ` (@${esc(state.user.discordUsername)})` : ''}`
-                      : 'Vincula tu perfil de Discord para activar el rango automático')}</span>
+                      : 'Inicia sesión con Discord para reclamar tu perfil y activar tu rango automático')}</span>
               </div>
             </div>
             <div class="rr-track"><div class="rr-fill" style="width:${p.rrPct}%;background:linear-gradient(90deg, ${rankMeta.color}, #2dd4bf)"></div></div>
@@ -2122,7 +2102,7 @@
                    : `<button class="btn btn-discord btn-sm js-discord-login">${SVG.discord} Entrar con Discord</button>`}
                  <button class="btn btn-red btn-sm js-open-auth">Editar perfil</button>
                  <button class="btn btn-outline btn-sm js-share-profile">Compartir</button>`
-              : `${p.discordId ? `<button class="btn btn-discord btn-sm" data-claim-discord="${esc(p.discordId)}">Este soy yo · Vincular</button>` : ''}
+              : `${!state.auth.authenticated ? `<button class="btn btn-discord btn-sm js-discord-login">${SVG.discord} ¿Es tu perfil? Inicia sesión</button>` : ''}
                  <button class="btn btn-red btn-sm js-my-profile">Volver a mi perfil</button>
                  <button class="btn btn-outline btn-sm js-share-profile">Copiar ID</button>`}
           </div>
@@ -2499,64 +2479,23 @@
         </form>
       </div>`;
     } else if (state.modal === 'rank-picker') {
-      const q = normMatch(state.discordLinkQuery || '');
-      const members = (state.discordMembers || []).filter((mb) =>
-        !q || normMatch(mb.displayName).includes(q) || normMatch(mb.username).includes(q) || normMatch(mb.rank?.tier).includes(q)
-      );
       html = `
       <div class="modal-bg js-close-modal">
-        <div class="modal-box" style="width:min(560px,100%)">
-          <h3>Iniciar sesión / Vincular con Discord</h3>
-          <p>Al iniciar sesión con <b>Discord</b>, tu perfil, avatar, roles y rango de <b>VALORANT (ValoTracker)</b> se sincronizan automáticamente cada vez que entres.</p>
+        <div class="modal-box" style="width:min(520px,100%)">
+          <h3>Reclamar perfil con Discord</h3>
+          <p>Para reclamar tu perfil de jugador en <b>VANTS TRACK</b> y activar tu rango automático de <b>VALORANT (ValoTracker)</b>, debes iniciar sesión con tu cuenta real de Discord. Nadie puede reclamar el perfil de otro jugador.</p>
           <div class="vt-sync-box" style="border-color:rgba(88,101,242,.45);background:rgba(88,101,242,.08)">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-              <b style="font-size:13px;color:#fff">Login oficial con Discord (OAuth2)</b>
-              <span class="vt-source-pill">${state.auth.oauthConfigured ? 'OAuth2 Activo' : 'Falta Client Secret'}</span>
+              <b style="font-size:13px;color:#fff">Verificación oficial · Discord OAuth2</b>
+              <span class="vt-source-pill">${state.auth.oauthConfigured ? 'OAuth2 Activo' : 'Pendiente Client Secret'}</span>
             </div>
             ${state.auth.authenticated
               ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
-                   <span style="font-size:12.5px;color:var(--teal)">Sesión activa como <b>${esc(state.user.handle)}</b> (${esc(state.user.rank)})</span>
+                   <span style="font-size:12.5px;color:var(--teal)">Sesión verificada como <b>${esc(state.user.handle)}</b> (${esc(state.user.rank)})</span>
                    <button type="button" class="btn btn-outline btn-sm js-discord-logout">${SVG.logout} Cerrar sesión</button>
                  </div>`
-              : `<button type="button" class="btn btn-discord js-discord-login" style="width:100%;justify-content:center">${SVG.discord} Continuar con Discord</button>
-                 ${!state.auth.oauthConfigured ? `<small style="font-size:11.5px;color:var(--tx-3);line-height:1.45">Admin: agrega <code>DISCORD_CLIENT_SECRET</code> en Cloudflare y la Redirect URI <code>${esc(state.auth.redirectUri)}</code> en Discord Developer Portal.</small>` : ''}`}
-          </div>
-          <div class="vt-sync-box">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-              <b style="font-size:12.5px;color:#fff">Buscar tu perfil en VANTS Creators (${state.discordMembers.length} miembros)</b>
-              <span class="vt-source-pill">Automático · En vivo</span>
-            </div>
-            <input id="vt-member-search" value="${esc(state.discordLinkQuery || '')}" placeholder="Busca tu nombre o @usuario de Discord..." autocomplete="off" style="height:36px;border-radius:6px;border:1px solid var(--line);background:var(--bg);padding:0 12px;color:#fff;font-size:13px;outline:none">
-            <div class="vt-member-picker-list">
-              ${members.length
-                ? members.map((mb) => {
-                    const rk = mb.rank || { tier_id: 0, tier: 'Sin clasificar', icon: 'assets/ranks/0.png' };
-                    const active = state.user.discordId && String(state.user.discordId) === String(mb.id);
-                    return `
-                    <button type="button" class="vt-member-pick ${active ? 'active' : ''}" data-link-member="${esc(mb.id)}">
-                      <div class="srv-member-av" style="width:34px;height:34px;flex-shrink:0">
-                        <img src="${esc(mb.avatar)}" alt="${esc(mb.displayName)}">
-                        <span class="srv-member-dot ${mb.online ? 'on' : ''}"></span>
-                      </div>
-                      <div style="min-width:0;flex:1;text-align:left">
-                        <b style="display:block;font-size:13px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(mb.displayName)}</b>
-                        <small style="font-size:11.5px;color:var(--tx-3)">@${esc(mb.username)}</small>
-                      </div>
-                      <span class="vt-pick-rank">
-                        <img src="${rk.icon}" alt="${esc(rk.tier)}">
-                        <span>${esc(rk.tier)}</span>
-                      </span>
-                    </button>`;
-                  }).join('')
-                : `<p style="font-size:12.5px;color:var(--tx-3);padding:12px;text-align:center">No se encontraron miembros con ese filtro.</p>`}
-            </div>
-          </div>
-          <div class="vt-sync-box">
-            <b style="font-size:12px;color:var(--tx-2)">¿Prefieres vincular por Discord ID?</b>
-            <div class="vt-sync-row">
-              <input id="vt-discord-id" value="${esc(state.user.discordId || '')}" placeholder="Tu Discord ID (ej. 1532612429295521930)">
-              <button type="button" class="btn btn-discord btn-sm js-sync-vt-id">Sincronizar</button>
-            </div>
+              : `<button type="button" class="btn btn-discord js-discord-login" style="width:100%;justify-content:center">${SVG.discord} Iniciar sesión con Discord</button>
+                 ${!state.auth.oauthConfigured ? `<small style="font-size:11.5px;color:var(--tx-3);line-height:1.5">Solo falta que el admin agregue <code>DISCORD_CLIENT_SECRET</code> en Cloudflare y la Redirect URI <code>${esc(state.auth.redirectUri)}</code> en Discord Developer Portal.</small>` : ''}`}
           </div>
           <div class="modal-foot">
             <button type="button" class="btn btn-outline js-close-modal">Cerrar</button>
@@ -3035,14 +2974,24 @@
       } else {
         state.modal = 'rank-picker';
         renderModals();
-        toast('Configura DISCORD_CLIENT_SECRET en Cloudflare para activar el login OAuth2 (o elige tu perfil abajo)');
+        toast('Inicia sesión con Discord apenas esté configurado DISCORD_CLIENT_SECRET');
       }
       return;
     }
     if (t.closest('.js-discord-logout')) {
       try { await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }); } catch {}
       state.auth.authenticated = false;
-      state.user = { ...state.user, discordAuthed: false };
+      state.user = {
+        ...state.user,
+        discordId: '',
+        discordUsername: '',
+        discordRoles: [],
+        discordAuthed: false,
+        rankTier: 0,
+        rankRr: 0,
+        rank: 'Sin clasificar',
+        rankSource: '',
+      };
       saveUserLocally(state.user);
       state.modal = null;
       toast('Sesión de Discord cerrada');
@@ -3055,56 +3004,15 @@
       else { state.page = 'tracker'; syncHash(); render(); setTimeout(() => $('#clasificacion-discord')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60); }
       return;
     }
-    const lm = t.closest('[data-link-member]');
-    if (lm) {
-      const mb = (state.discordMembers || []).find((x) => String(x.id) === lm.dataset.linkMember);
-      if (mb) await linkDiscordMemberAsMe(mb);
-      return;
-    }
-    const cd = t.closest('[data-claim-discord]');
-    if (cd) {
-      const mb = (state.discordMembers || []).find((x) => String(x.id) === cd.dataset.claimDiscord);
-      if (mb) await linkDiscordMemberAsMe(mb);
-      return;
-    }
-    if (t.closest('.js-sync-vt-id')) {
-      const id = ($('#vt-discord-id')?.value || '').trim();
-      if (!/^\d{15,22}$/.test(id)) { toast('Ingresa un Discord ID numérico válido'); return; }
-      try {
-        const res = await fetch(`/api/valotracker/lookup?discordId=${encodeURIComponent(id)}`);
-        const data = await res.json();
-        if (!res.ok || !data.ok) { toast(data.error || 'No se encontró ese Discord ID'); return; }
-        const tier = Number(data.tier_id) || 0;
-        const d = await api('/api/profile/update', {
-          handle: data.displayName || state.user.handle,
-          tag: data.username ? `@${data.username}` : state.user.tag,
-          avatar: data.avatar || state.user.avatar,
-          mainRole: data.role || state.user.mainRole,
-          rankTier: tier,
-          rankRr: 0,
-          rank: data.tier || formatRankLabel(tier, 0),
-          peakRank: tier > 0 ? (data.tier || getRankMeta(tier).name) : 'Sin registro',
-          region: data.region || state.user.region,
-          rankSource: 'ValoTracker',
-          discordId: id,
-          discordUsername: data.username || '',
-          discordRoles: data.roles || [],
-        });
-        state.user = d.user;
-        saveUserLocally(d.user);
-        state.viewedPlayer = null;
-        state.rankDraft = null;
-        state.modal = null;
-        toast(`Perfil y rango sincronizados: ${d.user.handle} (${d.user.rank})`);
-        render();
-      } catch { toast('Error al consultar ValoTracker'); }
-      return;
-    }
     const ip = t.closest('[data-inspect-player]');
     if (ip) {
       const found = getMergedRanking().find((x) => x.player === ip.dataset.inspectPlayer);
-      const mb = found?.discord_id ? (state.discordMembers || []).find((m) => String(m.id) === String(found.discord_id)) : null;
-      state.viewedPlayer = mb ? buildDiscordProfile(mb, found?.pos) : (found ? buildDiscordProfile(found, found.pos) : null);
+      if (state.auth.authenticated && found?.discord_id && String(found.discord_id) === String(state.user.discordId)) {
+        state.viewedPlayer = null;
+      } else {
+        const mb = found?.discord_id ? (state.discordMembers || []).find((m) => String(m.id) === String(found.discord_id)) : null;
+        state.viewedPlayer = mb ? buildDiscordProfile(mb, found?.pos) : (found ? buildDiscordProfile(found, found.pos) : null);
+      }
       state.page = 'profile';
       state.profileSeason = 's4';
       syncHash();
@@ -3114,6 +3022,15 @@
     }
     const idm = t.closest('[data-inspect-discord]');
     if (idm) {
+      if (state.auth.authenticated && String(idm.dataset.inspectDiscord) === String(state.user.discordId)) {
+        state.viewedPlayer = null;
+        state.page = 'profile';
+        state.profileSeason = 's4';
+        syncHash();
+        window.scrollTo(0, 0);
+        render();
+        return;
+      }
       const mb = (state.discordMembers || []).find((x) => String(x.id) === idm.dataset.inspectDiscord);
       if (mb) {
         state.viewedPlayer = buildDiscordProfile(mb);
