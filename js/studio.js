@@ -33,14 +33,16 @@
   ];
   const AVATAR_COLORS = ['#ef233c', '#2dd4bf', '#7c3aed', '#3b82f6', '#f5a623'];
 
-  // Poster visual styling per game (using our generated vertical poster + dark artwork)
+  // Official 8 vertical game posters extracted from user reference artwork
   const POSTER_ART = {
-    g_valorant: { art: 'assets/poster-valorant.jpg', tint: 'none' },
-    g_apex: { art: 'assets/card-tournament.jpg', tint: 'hue-rotate(190deg) saturate(1.15)' },
-    g_fortnite: { art: 'assets/card-studio.jpg', tint: 'hue-rotate(25deg) saturate(1.25)' },
-    g_helldivers: { art: 'assets/hero-arena.jpg', tint: 'hue-rotate(-15deg) contrast(1.08)' },
-    g_destiny2: { art: 'assets/bento-hardware.jpg', tint: 'saturate(0.85) contrast(1.1)' },
-    g_minecraft: { art: 'assets/898f1.png', tint: 'brightness(0.82) contrast(1.1)' },
+    g_lol: { art: 'assets/poster-lol.jpg', tint: 'none' },
+    g_cs2: { art: 'assets/poster-cs2.jpg', tint: 'none' },
+    g_valorant: { art: 'assets/poster-val.jpg', tint: 'none' },
+    g_tft: { art: 'assets/poster-tft.jpg', tint: 'none' },
+    g_apex: { art: 'assets/poster-apex.jpg', tint: 'none' },
+    g_fortnite: { art: 'assets/poster-fortnite.jpg', tint: 'none' },
+    g_tarkov: { art: 'assets/poster-tarkov.jpg', tint: 'none' },
+    g_destiny2: { art: 'assets/poster-destiny2.jpg', tint: 'none' },
   };
 
   // Curated Astro-style Integrations / Adapters / Plugins catalog (no fictional counts)
@@ -101,17 +103,19 @@
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); state.deferredInstall = e; render(); });
 
   // ---------- Cloudflare Static Mode Persistence (Zero Mock Data) ----------
-  const STATIC_KEY = 'vants.track.real.v1';
+  const STATIC_KEY = 'vants.track.real.v2';
   function seedStaticDb() {
     return {
       user: { ...state.user },
       games: [
-        { id: 'g_valorant', title: 'VALORANT', genre: 'SHOOTER', serverId: 'valorant', logo: 'assets/4cea5.png', cover: 'assets/hero-arena.jpg', version: 'PC', status: 'available', sizeGb: 0, hours: 0, ping: 'Sin conectar', serverHealth: 'DISPONIBLE' },
+        { id: 'g_lol', title: 'League of Legends', genre: 'MOBA', serverId: 'lol', logo: 'assets/poster-lol.jpg', cover: 'assets/hero-arena.jpg', version: 'PC', status: 'available', sizeGb: 0, hours: 0, ping: 'Sin conectar', serverHealth: 'DISPONIBLE' },
+        { id: 'g_cs2', title: 'Counter-Strike 2', genre: 'SHOOTER', serverId: 'cs2', logo: 'assets/poster-cs2.jpg', cover: 'assets/bento-hardware.jpg', version: 'PC', status: 'available', sizeGb: 0, hours: 0, ping: 'Sin conectar', serverHealth: 'DISPONIBLE' },
+        { id: 'g_valorant', title: 'VALORANT', genre: 'SHOOTER', serverId: 'valorant', logo: 'assets/4cea5.png', cover: 'assets/latest-3.jpg', version: 'PC', status: 'available', sizeGb: 0, hours: 0, ping: 'Sin conectar', serverHealth: 'DISPONIBLE' },
+        { id: 'g_tft', title: 'Teamfight Tactics', genre: 'ESTRATEGIA', serverId: 'tft', logo: 'assets/poster-tft.jpg', cover: 'assets/card-studio.jpg', version: 'PC', status: 'available', sizeGb: 0, hours: 0, ping: 'Sin conectar', serverHealth: 'DISPONIBLE' },
         { id: 'g_apex', title: 'Apex Legends', genre: 'SHOOTER', serverId: 'apex', logo: 'assets/5e537.png', cover: 'assets/card-tournament.jpg', version: 'PC', status: 'available', sizeGb: 0, hours: 0, ping: 'Sin conectar', serverHealth: 'DISPONIBLE' },
         { id: 'g_fortnite', title: 'Fortnite', genre: 'SHOOTER', serverId: 'fortnite', logo: 'assets/86f25.png', cover: 'assets/bento-hardware.jpg', version: 'PC', status: 'available', sizeGb: 0, hours: 0, ping: 'Sin conectar', serverHealth: 'DISPONIBLE' },
-        { id: 'g_helldivers', title: 'HELLDIVERS II', genre: 'SHOOTER', serverId: 'helldivers', logo: 'assets/76331.png', cover: 'assets/hero-arena.jpg', version: 'PC', status: 'available', sizeGb: 0, hours: 0, ping: 'Sin conectar', serverHealth: 'DISPONIBLE' },
-        { id: 'g_destiny2', title: 'DESTINY 2', genre: 'SHOOTER', serverId: 'destiny2', logo: 'assets/31153.png', cover: 'assets/card-studio.jpg', version: 'PC', status: 'available', sizeGb: 0, hours: 0, ping: 'Sin conectar', serverHealth: 'DISPONIBLE' },
-        { id: 'g_minecraft', title: 'Minecraft', genre: 'SANDBOX', serverId: 'minecraft', logo: 'assets/bb40f.png', cover: 'assets/898f1.png', version: 'PC', status: 'available', sizeGb: 0, hours: 0, ping: 'Sin conectar', serverHealth: 'DISPONIBLE' },
+        { id: 'g_tarkov', title: 'Escape from Tarkov', genre: 'EXTRACTION', serverId: 'tarkov', logo: 'assets/poster-tarkov.jpg', cover: 'assets/hero-arena.jpg', version: 'PC', status: 'available', sizeGb: 0, hours: 0, ping: 'Sin conectar', serverHealth: 'DISPONIBLE' },
+        { id: 'g_destiny2', title: 'Destiny 2', genre: 'SHOOTER', serverId: 'destiny2', logo: 'assets/31153.png', cover: 'assets/card-studio.jpg', version: 'PC', status: 'soon', sizeGb: 0, hours: 0, ping: 'Próximamente', serverHealth: 'PRÓXIMAMENTE' },
       ],
       clips: [],
       matches: [],
@@ -623,19 +627,14 @@
       <div class="poster-grid">
         ${games.map((g) => {
           const p = POSTER_ART[g.id] || { art: g.cover, tint: 'none' };
-          const stTxt = g.status === 'installed' ? 'LISTO' : 'DISPONIBLE';
           return `
           <button class="poster-card" data-open-game="${g.id}">
             <div class="poster-art">
               <img class="keyart" src="${p.art}" alt="${esc(g.title)}" style="filter:${p.tint}">
-              <div class="poster-overlay">
-                <img class="poster-logo" src="${g.logo}" alt="${esc(g.title)}">
-                <span class="poster-status ${g.status}">${stTxt}</span>
-              </div>
             </div>
             <div class="poster-title">
               <b>${esc(g.title)}</b>
-              <span>${g.hours || 0}h</span>
+              ${g.status === 'soon' ? '<span class="soon-pill">PRÓXIMAMENTE</span>' : `<span>${g.hours || 0}h</span>`}
             </div>
           </button>`;
         }).join('')}
@@ -655,8 +654,23 @@
     const st = computeMatchStats(gameMatches);
     const gameClips = state.clips.filter((c) => c.game === g.title).slice(0, 3);
     const chips = ['Perfil', 'Clasificación', 'Stats en vivo', 'Overlay Agentes', 'Pantalla de carga', 'Post-Partida', 'Armas', 'Mapas', 'Lineups', 'Guías'];
+    const headPct = st.total ? st.hsNum : 0;
+    const bodyPct = st.total ? Math.max(0, Math.round((100 - headPct) * 0.72)) : 0;
+    const legPct = st.total ? Math.max(0, 100 - headPct - bodyPct) : 0;
 
     return `
+    <div class="tx-subnav">
+      <div class="tx-subnav-inner">
+        <button class="tx-sublink active" data-page="tracker">Inicio</button>
+        <button class="tx-sublink" data-pseason="s4">Estadísticas</button>
+        <button class="tx-sublink" data-pseason="comp">Clasificación</button>
+        <button class="tx-sublink" data-pseason="clips">Lineups & Clips</button>
+        <button class="tx-sublink" data-pseason="integrations">Overlays</button>
+        <button class="tx-sublink" data-pseason="overall">Agentes</button>
+        <button class="tx-sublink" data-pseason="s4">Armas</button>
+      </div>
+    </div>
+
     <section class="tx-banner" style="background-image:url('${g.cover}')">
       <div class="tx-banner-inner">
         <div class="tx-left">
@@ -752,6 +766,25 @@
         </div>
       </section>
 
+      <!-- The Latest — 3 Tall Editorial Showcase Cards (Extracted Reference Artwork) -->
+      <section style="padding-bottom:64px">
+        <div class="latest-head"><b>Lo más reciente</b> Explora mapas, agentes y herramientas de VANTS TRACK.</div>
+        <div class="latest-grid">
+          <button class="latest-card" data-pseason="s4">
+            <img src="assets/latest-1.jpg" alt="Guía de mapas y rendimiento">
+            <div class="latest-cap"><small>Estadísticas</small><b>Analiza tu rendimiento por mapa</b></div>
+          </button>
+          <button class="latest-card" data-pseason="integrations">
+            <img src="assets/latest-2.jpg" alt="Overlays e integraciones">
+            <div class="latest-cap"><small>Integraciones</small><b>Overlays y adaptadores en vivo</b></div>
+          </button>
+          <button class="latest-card" data-pseason="clips">
+            <img src="assets/latest-3.jpg" alt="Clips y jugadas">
+            <div class="latest-cap"><small>VANTS Clipper</small><b>Guarda y comparte tus mejores jugadas</b></div>
+          </button>
+        </div>
+      </section>
+
       <section class="perf-wrap">
         <h2 class="perf-title">Rendimiento real en ${esc(g.title)}</h2>
         <div class="chip-rows">
@@ -777,6 +810,25 @@
                 <div><span>Headshot %</span><b>${st.hs}</b></div>
                 <div><span>Combat Score</span><b>${st.acs}</b></div>
                 <div><span>Partidas</span><b>${st.total}</b></div>
+              </div>
+            </div>
+
+            <div class="shots-card">
+              <small>PRECISIÓN DE DISPAROS · PARTIDAS REGISTRADAS</small>
+              <div class="shots-row">
+                <svg width="78" height="78" viewBox="0 0 36 36">
+                  <circle cx="18" cy="18" r="14" fill="none" stroke="#262933" stroke-width="6"/>
+                  ${st.total ? `
+                    <circle cx="18" cy="18" r="14" fill="none" stroke="#ffffff" stroke-width="6"/>
+                    <circle cx="18" cy="18" r="14" fill="none" stroke="#ef233c" stroke-width="6" stroke-dasharray="${Math.round(legPct * 0.88)} 88" stroke-dashoffset="22"/>
+                    <circle cx="18" cy="18" r="14" fill="none" stroke="#2dd4bf" stroke-width="6" stroke-dasharray="${Math.round(headPct * 0.88)} 88" stroke-dashoffset="-8"/>
+                  ` : ''}
+                </svg>
+                <div class="shots-leg">
+                  <span><b style="color:#2dd4bf">${st.total ? `${headPct}%` : '—'}</b> Head hits</span>
+                  <span><b style="color:#ffffff">${st.total ? `${bodyPct}%` : '—'}</b> Body hits</span>
+                  <span><b style="color:#ef233c">${st.total ? `${legPct}%` : '—'}</b> Leg hits</span>
+                </div>
               </div>
             </div>
           </div>

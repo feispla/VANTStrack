@@ -86,12 +86,14 @@ function loadDb() {
 
 function defaultGames() {
   return [
-    { id: 'g_valorant', title: 'VALORANT', genre: 'SHOOTER', serverId: 'valorant', logo: 'assets/4cea5.png', cover: 'assets/hero-arena.jpg', version: 'PC', status: 'available', sizeGb: 0, hours: 0, ping: 'Sin conectar', serverHealth: 'DISPONIBLE', patchNotes: '' },
-    { id: 'g_apex', title: 'Apex Legends', genre: 'SHOOTER', serverId: 'apex', logo: 'assets/5e537.png', cover: 'assets/card-tournament.jpg', version: 'PC', status: 'available', sizeGb: 0, hours: 0, ping: 'Sin conectar', serverHealth: 'DISPONIBLE', patchNotes: '' },
-    { id: 'g_fortnite', title: 'Fortnite', genre: 'SHOOTER', serverId: 'fortnite', logo: 'assets/86f25.png', cover: 'assets/bento-hardware.jpg', version: 'PC', status: 'available', sizeGb: 0, hours: 0, ping: 'Sin conectar', serverHealth: 'DISPONIBLE', patchNotes: '' },
-    { id: 'g_helldivers', title: 'HELLDIVERS II', genre: 'SHOOTER', serverId: 'helldivers', logo: 'assets/76331.png', cover: 'assets/hero-arena.jpg', version: 'PC', status: 'available', sizeGb: 0, hours: 0, ping: 'Sin conectar', serverHealth: 'DISPONIBLE', patchNotes: '' },
-    { id: 'g_destiny2', title: 'DESTINY 2', genre: 'SHOOTER', serverId: 'destiny2', logo: 'assets/31153.png', cover: 'assets/card-studio.jpg', version: 'PC', status: 'available', sizeGb: 0, hours: 0, ping: 'Sin conectar', serverHealth: 'DISPONIBLE', patchNotes: '' },
-    { id: 'g_minecraft', title: 'Minecraft', genre: 'SANDBOX', serverId: 'minecraft', logo: 'assets/bb40f.png', cover: 'assets/898f1.png', version: 'PC', status: 'available', sizeGb: 0, hours: 0, ping: 'Sin conectar', serverHealth: 'DISPONIBLE', patchNotes: '' },
+    { id: 'g_lol', title: 'League of Legends', genre: 'MOBA', serverId: 'lol', logo: 'assets/poster-lol.jpg', cover: 'assets/hero-arena.jpg', version: 'PC', status: 'available', sizeGb: 0, hours: 0, ping: 'Sin conectar', serverHealth: 'DISPONIBLE' },
+    { id: 'g_cs2', title: 'Counter-Strike 2', genre: 'SHOOTER', serverId: 'cs2', logo: 'assets/poster-cs2.jpg', cover: 'assets/bento-hardware.jpg', version: 'PC', status: 'available', sizeGb: 0, hours: 0, ping: 'Sin conectar', serverHealth: 'DISPONIBLE' },
+    { id: 'g_valorant', title: 'VALORANT', genre: 'SHOOTER', serverId: 'valorant', logo: 'assets/4cea5.png', cover: 'assets/latest-3.jpg', version: 'PC', status: 'available', sizeGb: 0, hours: 0, ping: 'Sin conectar', serverHealth: 'DISPONIBLE' },
+    { id: 'g_tft', title: 'Teamfight Tactics', genre: 'ESTRATEGIA', serverId: 'tft', logo: 'assets/poster-tft.jpg', cover: 'assets/card-studio.jpg', version: 'PC', status: 'available', sizeGb: 0, hours: 0, ping: 'Sin conectar', serverHealth: 'DISPONIBLE' },
+    { id: 'g_apex', title: 'Apex Legends', genre: 'SHOOTER', serverId: 'apex', logo: 'assets/5e537.png', cover: 'assets/card-tournament.jpg', version: 'PC', status: 'available', sizeGb: 0, hours: 0, ping: 'Sin conectar', serverHealth: 'DISPONIBLE' },
+    { id: 'g_fortnite', title: 'Fortnite', genre: 'SHOOTER', serverId: 'fortnite', logo: 'assets/86f25.png', cover: 'assets/bento-hardware.jpg', version: 'PC', status: 'available', sizeGb: 0, hours: 0, ping: 'Sin conectar', serverHealth: 'DISPONIBLE' },
+    { id: 'g_tarkov', title: 'Escape from Tarkov', genre: 'EXTRACTION', serverId: 'tarkov', logo: 'assets/poster-tarkov.jpg', cover: 'assets/hero-arena.jpg', version: 'PC', status: 'available', sizeGb: 0, hours: 0, ping: 'Sin conectar', serverHealth: 'DISPONIBLE' },
+    { id: 'g_destiny2', title: 'Destiny 2', genre: 'SHOOTER', serverId: 'destiny2', logo: 'assets/31153.png', cover: 'assets/card-studio.jpg', version: 'PC', status: 'soon', sizeGb: 0, hours: 0, ping: 'Próximamente', serverHealth: 'PRÓXIMAMENTE' },
   ];
 }
 
