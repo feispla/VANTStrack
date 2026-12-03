@@ -158,13 +158,28 @@
       loaded: false,
       error: null,
       query: '@feispla',
-      filter: 'all', // 'all' | 'videos' | 'shorts'
       sort: 'recent', // 'recent' | 'views'
       titleFilter: '',
       channel: null,
       videos: [],
+      shortsCount: 0,
+      lastPublishedAt: null,
       communityChannels: [{ handle: '@feispla', label: 'FEIS VI · Oficial', official: true }],
       fetchedAt: null,
+      subscribedIds: new Set(),
+      uploading: false,
+      lastUploadedUrl: null,
+      auto: {
+        loaded: false,
+        oauthConfigured: false,
+        connected: false,
+        canUpload: false,
+        canSubscribe: false,
+        channelHandle: null,
+        autoUpload: true,
+        privacy: 'unlisted',
+        format: 'short',
+      },
     },
     discordServer: {
       name: 'VANTS Creators',
@@ -936,6 +951,26 @@
     return `hace ${years} año${years === 1 ? '' : 's'}`;
   }
 
+  async function loadYouTubeAutoConfig() {
+    try {
+      const r = await fetch('/api/youtube/auto-config', { credentials: 'same-origin' });
+      const d = await r.json().catch(() => ({}));
+      if (r.ok && d.ok) {
+        state.yt.auto = {
+          loaded: true,
+          oauthConfigured: Boolean(d.oauthConfigured),
+          connected: Boolean(d.connected),
+          canUpload: Boolean(d.canUpload),
+          canSubscribe: Boolean(d.canSubscribe),
+          channelHandle: d.channelHandle || null,
+          autoUpload: d.autoUpload !== false,
+          privacy: d.privacy || 'unlisted',
+          format: d.format || 'short',
+        };
+      }
+    } catch {}
+  }
+
   async function loadYouTubeChannel(handleOrQuery = '@feispla', fresh = false) {
     const q = String(handleOrQuery || '@feispla').trim() || '@feispla';
     state.yt.loading = true;
@@ -945,7 +980,10 @@
     try {
       const params = new URLSearchParams({ handle: q });
       if (fresh) params.set('fresh', '1');
-      const r = await fetch(`/api/youtube/channel?${params.toString()}`);
+      const [r] = await Promise.all([
+        fetch(`/api/youtube/channel?${params.toString()}`),
+        !state.yt.auto.loaded || fresh ? loadYouTubeAutoConfig() : Promise.resolve(),
+      ]);
       const d = await r.json().catch(() => ({}));
       if (Array.isArray(d.communityChannels) && d.communityChannels.length) {
         state.yt.communityChannels = d.communityChannels;
@@ -954,7 +992,9 @@
         throw new Error(d.error || 'No se pudo cargar el canal de YouTube.');
       }
       state.yt.channel = d.channel || null;
-      state.yt.videos = Array.isArray(d.videos) ? d.videos : [];
+      state.yt.videos = Array.isArray(d.videos) ? d.videos.filter((v) => !v.isShort) : [];
+      state.yt.shortsCount = Number(d.shortsCount || 0);
+      state.yt.lastPublishedAt = d.lastPublishedAt || d.videos?.[0]?.publishedAt || null;
       state.yt.fetchedAt = d.fetchedAt || null;
       state.yt.loaded = true;
       state.yt.error = null;
@@ -3158,16 +3198,15 @@
     });
   }
 
-  // ---------- YouTube Hub (#youtube — Real YouTube Data API v3) ----------
+  // ---------- YouTube Hub (#youtube — Auto-Upload Clips + Real Channel Data, NO Shorts grid) ----------
   function renderYouTubePage() {
     const yt = state.yt;
     const ch = yt.channel;
-    const allVideos = yt.videos || [];
-    const longs = allVideos.filter((v) => !v.isShort);
-    const shorts = allVideos.filter((v) => v.isShort);
+    const auto = yt.auto || {};
+    const videos = (yt.videos || []).filter((v) => !v.isShort);
     const titleQ = String(yt.titleFilter || '').trim().toLowerCase();
 
-    let visible = yt.filter === 'videos' ? longs : yt.filter === 'shorts' ? shorts : allVideos;
+    let visible = videos;
     if (titleQ) {
       visible = visible.filter((v) => `${v.title} ${v.description}`.toLowerCase().includes(titleQ));
     }
@@ -3176,21 +3215,23 @@
     }
 
     const activeHandle = (ch?.handle || yt.query || '@feispla').toLowerCase();
-    const lastVideoDate = allVideos[0]?.publishedAt ? fmtRelDate(allVideos[0].publishedAt) : '—';
-    const userYtLinked = Boolean(state.user.discordId && state.accountsByDiscordId[state.user.discordId]?.youtube);
+    const lastVideoDate = yt.lastPublishedAt ? fmtRelDate(yt.lastPublishedAt) : '—';
+    const isSubbed = ch && yt.subscribedIds.has(ch.id);
+    const shortsUrl = ch ? `${ch.url.replace(/\/$/, '')}/shorts` : 'https://www.youtube.com/@feispla/shorts';
+    const canApiUpload = state.auth.authenticated && auto.connected && auto.canUpload;
 
     return `
     <main class="wrap yt-page">
       <section class="yt-topbar">
         <div class="yt-topbar-copy">
-          <span class="yt-eyebrow">${SVG.youtube} YOUTUBE DATA API v3 · EN VIVO</span>
-          <h1>Centro de YouTube</h1>
-          <p>Estadísticas reales de canal, últimos videos y Shorts de la comunidad VANTS actualizados directo desde YouTube.</p>
+          <span class="yt-eyebrow">${SVG.youtube} YOUTUBE DATA API v3 · SUBIDA AUTOMÁTICA DE CLIPS</span>
+          <h1>YouTube · Clips & Canal</h1>
+          <p>Conecta tu canal para subir clips automáticamente al capturarlos en VANTS TRACK, suscribirte desde la web y consultar métricas reales del canal.</p>
         </div>
         <form id="yt-search-form" class="yt-lookup-form">
           <div class="yt-input-wrap">
             ${SVG.search}
-            <input id="yt-channel-input" type="text" value="${esc(yt.query || '@feispla')}" placeholder="Buscar canal (@handle, nombre o URL de YouTube)" autocomplete="off">
+            <input id="yt-channel-input" type="text" value="${esc(yt.query || '@feispla')}" placeholder="Buscar canal (@handle, nombre o URL)" autocomplete="off">
           </div>
           <button type="submit" class="btn btn-red btn-sm" ${yt.loading ? 'disabled' : ''}>${yt.loading ? 'Cargando...' : 'Cargar canal'}</button>
           <button type="button" class="btn btn-outline btn-sm js-yt-refresh" title="Actualizar datos desde YouTube" ${yt.loading ? 'disabled' : ''}>${SVG.refresh}</button>
@@ -3204,7 +3245,7 @@
             ${SVG.youtube} <span>${esc(c.label)}</span>
           </button>`;
         }).join('')}
-        ${!userYtLinked ? `<button type="button" class="yt-ch-pill add js-go-link-yt">+ Vincular mi canal de YouTube</button>` : ''}
+        <button type="button" class="yt-ch-pill add js-go-link-yt">+ Gestionar cuentas conectadas</button>
       </div>
 
       ${yt.error ? `
@@ -3235,7 +3276,10 @@
               </div>
             </div>
             <div class="yt-hero-actions">
-              <a class="btn btn-red btn-sm" href="${esc(ch.url)}?sub_confirmation=1" target="_blank" rel="noopener noreferrer">${SVG.youtube} Suscribirse</a>
+              ${auto.canSubscribe && state.auth.authenticated
+                ? `<button type="button" class="btn ${isSubbed ? 'btn-outline' : 'btn-red'} btn-sm js-yt-api-sub" data-channel-id="${esc(ch.id)}" ${isSubbed ? 'disabled' : ''}>${SVG.youtube} ${isSubbed ? 'Suscrito' : 'Suscribirse desde la web'}</button>`
+                : `<a class="btn btn-red btn-sm" href="${esc(ch.url)}?sub_confirmation=1" target="_blank" rel="noopener noreferrer">${SVG.youtube} Suscribirse</a>`}
+              <a class="btn btn-outline btn-sm" href="${esc(shortsUrl)}" target="_blank" rel="noopener noreferrer">${SVG.ext} Ver Shorts en YouTube</a>
               <a class="btn btn-outline btn-sm" href="${esc(ch.url)}" target="_blank" rel="noopener noreferrer">${SVG.ext} Abrir canal</a>
             </div>
           </div>
@@ -3249,7 +3293,7 @@
               <strong>${fmtCompact(ch.views)}</strong>
             </div>
             <div class="yt-kpi">
-              <small>Videos publicados</small>
+              <small>Publicaciones totales</small>
               <strong>${fmtCompact(ch.videoCount)}</strong>
             </div>
             <div class="yt-kpi">
@@ -3258,20 +3302,113 @@
             </div>
           </div>
         </section>
+      ` : ''}
 
-        <section class="yt-controls">
-          <div class="yt-tabs">
-            <button type="button" class="yt-tab ${yt.filter === 'all' ? 'active' : ''}" data-yt-filter="all">Todos <span>${allVideos.length}</span></button>
-            <button type="button" class="yt-tab ${yt.filter === 'videos' ? 'active' : ''}" data-yt-filter="videos">Videos <span>${longs.length}</span></button>
-            <button type="button" class="yt-tab ${yt.filter === 'shorts' ? 'active' : ''}" data-yt-filter="shorts">Shorts <span>${shorts.length}</span></button>
+      <section class="yt-auto-grid">
+        <div class="yt-panel">
+          <div class="yt-panel-head">
+            <div>
+              <span class="yt-panel-kicker">PUBLICACIÓN AUTOMÁTICA</span>
+              <h3>Subida automática al capturar clip</h3>
+            </div>
+            <span class="acct-pill ${canApiUpload ? 'ok' : auto.oauthConfigured ? 'on' : ''}">
+              ${canApiUpload ? `Conectado · ${esc(auto.channelHandle || 'YouTube')}` : auto.oauthConfigured ? 'OAuth listo · Conectar canal' : 'Requiere OAuth Client Secret'}
+            </span>
           </div>
+          <p class="yt-panel-desc">Configura cómo se publican tus jugadas automáticamente en YouTube al capturar un clip desde VANTS TRACK o VANTS Clipper.</p>
+
+          <form id="yt-auto-form" class="yt-auto-form">
+            <label class="yt-toggle-row">
+              <input id="yt-auto-enabled" type="checkbox" ${auto.autoUpload ? 'checked' : ''}>
+              <span>
+                <b>Subir automáticamente al capturar clip</b>
+                <small>Envía el clip directo a tu canal conectado usando YouTube Data API v3 (<code>youtube.upload</code>).</small>
+              </span>
+            </label>
+            <div class="yt-form-row">
+              <div class="f-grp">
+                <label for="yt-auto-format">Formato predeterminado</label>
+                <select id="yt-auto-format">
+                  <option value="short" ${auto.format === 'short' ? 'selected' : ''}>Short vertical (#Shorts)</option>
+                  <option value="long" ${auto.format === 'long' ? 'selected' : ''}>Video estándar (16:9)</option>
+                </select>
+              </div>
+              <div class="f-grp">
+                <label for="yt-auto-privacy">Privacidad inicial</label>
+                <select id="yt-auto-privacy">
+                  <option value="unlisted" ${auto.privacy === 'unlisted' ? 'selected' : ''}>Oculto (recomendado para revisar)</option>
+                  <option value="private" ${auto.privacy === 'private' ? 'selected' : ''}>Privado</option>
+                  <option value="public" ${auto.privacy === 'public' ? 'selected' : ''}>Público al instante</option>
+                </select>
+              </div>
+            </div>
+            <div class="yt-panel-actions">
+              ${!state.auth.authenticated
+                ? `<button type="button" class="btn btn-discord btn-sm js-discord-login">${SVG.discord} Entrar con Discord</button>`
+                : canApiUpload
+                  ? `<button type="submit" class="btn btn-red btn-sm">Guardar regla automática</button>`
+                  : auto.oauthConfigured
+                    ? `<a class="btn btn-red btn-sm" href="/api/link/youtube/start">${SVG.youtube} Conectar canal de YouTube (OAuth)</a>
+                       <button type="submit" class="btn btn-outline btn-sm">Guardar preferencias</button>`
+                    : `<button type="submit" class="btn btn-outline btn-sm">Guardar preferencias</button>
+                       <a class="btn btn-red btn-sm" href="https://vants.cc/perfil/creditos" target="_blank" rel="noopener noreferrer">${SVG.ext} Publicar desde vants.cc</a>`}
+            </div>
+            ${!auto.oauthConfigured ? `<p class="yt-oauth-note">Tu API Key ya lee canales y estadísticas en vivo. Para activar la <b>subida automática de videos</b> y <b>suscripción directa por API</b> aquí en <code>track.vants.cc</code>, solo falta agregar el <code>GOOGLE_CLIENT_SECRET</code> (<code>GOCSPX-...</code>) de tu cliente OAuth 2.0 en Google Cloud.</p>` : ''}
+          </form>
+        </div>
+
+        <div class="yt-panel">
+          <div class="yt-panel-head">
+            <div>
+              <span class="yt-panel-kicker">SUBIDA DIRECTA</span>
+              <h3>Subir un clip a YouTube ahora</h3>
+            </div>
+            <span class="acct-pill">${yt.uploading ? 'Subiendo...' : 'MP4 / WebM · Máx 80 MB'}</span>
+          </div>
+          <form id="yt-upload-form" class="yt-auto-form">
+            <div class="f-grp">
+              <label for="yt-up-file">Archivo del clip</label>
+              <input id="yt-up-file" type="file" accept="video/mp4,video/webm,video/quicktime" required>
+            </div>
+            <div class="yt-form-row">
+              <div class="f-grp">
+                <label for="yt-up-title">Título del video</label>
+                <input id="yt-up-title" type="text" maxlength="95" placeholder="Ej. 4K VALORANT Clutch en Ascent" required>
+              </div>
+              <div class="f-grp">
+                <label for="yt-up-game">Juego</label>
+                <select id="yt-up-game">
+                  <option value="VALORANT">VALORANT</option>
+                  <option value="Fortnite">Fortnite</option>
+                  <option value="Counter-Strike 2">Counter-Strike 2</option>
+                  <option value="GTA VI">GTA VI</option>
+                  <option value="League of Legends">League of Legends</option>
+                  <option value="Apex Legends">Apex Legends</option>
+                </select>
+              </div>
+            </div>
+            <div class="yt-panel-actions">
+              <button type="submit" class="btn btn-red btn-sm" ${!canApiUpload || yt.uploading ? 'disabled' : ''}>${SVG.youtube} ${yt.uploading ? 'Publicando en YouTube...' : 'Publicar clip en YouTube'}</button>
+              ${yt.lastUploadedUrl ? `<a class="btn btn-outline btn-sm" href="${esc(yt.lastUploadedUrl)}" target="_blank" rel="noopener noreferrer">${SVG.ext} Ver video publicado</a>` : ''}
+            </div>
+          </form>
+        </div>
+      </section>
+
+      ${ch ? `
+        <section class="yt-controls">
+          <div class="yt-section-heading">
+            <h3>Videos del canal</h3>
+            <span class="yt-handle-chip">${videos.length} video${videos.length === 1 ? '' : 's'}</span>
+          </div>
+          ${videos.length ? `
           <div class="yt-controls-right">
-            <input id="yt-title-filter" class="yt-filter-input" type="search" value="${esc(yt.titleFilter || '')}" placeholder="Filtrar por título...">
+            <input id="yt-title-filter" class="yt-filter-input" type="search" value="${esc(yt.titleFilter || '')}" placeholder="Filtrar videos por título...">
             <div class="yt-sort-group">
               <button type="button" class="yt-sort-btn ${yt.sort === 'recent' ? 'active' : ''}" data-yt-sort="recent">Recientes</button>
               <button type="button" class="yt-sort-btn ${yt.sort === 'views' ? 'active' : ''}" data-yt-sort="views">Más vistos</button>
             </div>
-          </div>
+          </div>` : ''}
         </section>
 
         ${visible.length ? `
@@ -3280,7 +3417,7 @@
               <article class="yt-card" data-yt-play="${esc(v.id)}" role="button" tabindex="0">
                 <div class="yt-thumb-wrap">
                   <img src="${esc(v.thumb)}" alt="${esc(v.title)}" loading="lazy">
-                  <span class="yt-badge ${v.isShort ? 'short' : ''}">${v.isShort ? 'SHORT' : 'VIDEO'}</span>
+                  <span class="yt-badge">VIDEO</span>
                   ${v.duration ? `<span class="yt-duration">${esc(v.duration)}</span>` : ''}
                   <div class="yt-play-overlay">${SVG.play}</div>
                 </div>
@@ -3296,8 +3433,15 @@
             `).join('')}
           </section>
         ` : `
-          <div class="yt-empty">
-            <p>No hay videos que coincidan con el filtro actual.</p>
+          <div class="yt-shorts-redirect">
+            <div>
+              <h4>Los Shorts de ${esc(ch.title)} se ven directo en YouTube</h4>
+              <p>${yt.shortsCount > 0 ? `Este canal tiene ${yt.shortsCount} Shorts recientes publicados. Para verlos sin salir de la experiencia oficial y suscribirte al canal, abre YouTube directamente.` : 'Aún no hay videos largos publicados en este canal.'}</p>
+            </div>
+            <div class="yt-hero-actions">
+              <a class="btn btn-red btn-sm" href="${esc(shortsUrl)}" target="_blank" rel="noopener noreferrer">${SVG.youtube} Abrir Shorts en YouTube</a>
+              <a class="btn btn-outline btn-sm" href="${esc(ch.url)}?sub_confirmation=1" target="_blank" rel="noopener noreferrer">${SVG.ext} Suscribirse</a>
+            </div>
           </div>`}
       ` : ''}
     </main>
@@ -3337,6 +3481,56 @@
       state.yt.titleFilter = e.target.value;
       render();
       const inp = $('#yt-title-filter'); if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+    });
+
+    $('#yt-auto-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const autoUpload = Boolean($('#yt-auto-enabled')?.checked);
+      const format = $('#yt-auto-format')?.value || 'short';
+      const privacy = $('#yt-auto-privacy')?.value || 'unlisted';
+      try {
+        const r = await fetch('/api/youtube/auto-config', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ autoUpload, format, privacy }),
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok || !d.ok) throw new Error(d.error || 'Inicia sesión con Discord para guardar.');
+        state.yt.auto = { ...state.yt.auto, autoUpload: d.autoUpload, format: d.format, privacy: d.privacy };
+        toast('Regla de subida automática a YouTube guardada');
+        render();
+      } catch (err) {
+        toast(String(err?.message || err));
+      }
+    });
+
+    $('#yt-upload-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const file = $('#yt-up-file')?.files?.[0];
+      if (!file) { toast('Selecciona un clip de video primero.'); return; }
+      const title = $('#yt-up-title')?.value?.trim() || 'Clip VANTS';
+      const game = $('#yt-up-game')?.value || 'VALORANT';
+      const fd = new FormData();
+      fd.append('video', file);
+      fd.append('title', title);
+      fd.append('game', game);
+      fd.append('format', state.yt.auto.format || 'short');
+      fd.append('privacy', state.yt.auto.privacy || 'unlisted');
+      state.yt.uploading = true;
+      render();
+      try {
+        const r = await fetch('/api/youtube/upload', { method: 'POST', credentials: 'same-origin', body: fd });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok || !d.ok) throw new Error(d.error || 'No se pudo subir el clip a YouTube.');
+        state.yt.lastUploadedUrl = d.url;
+        toast('Clip publicado en YouTube correctamente');
+      } catch (err) {
+        toast(String(err?.message || err));
+      } finally {
+        state.yt.uploading = false;
+        render();
+      }
     });
 
     $('#tracker-search')?.addEventListener('submit', (e) => {
@@ -3598,6 +3792,28 @@
 
     const ytS = t.closest('[data-yt-sort]');
     if (ytS) { state.yt.sort = ytS.dataset.ytSort; render(); return; }
+
+    const ytSub = t.closest('.js-yt-api-sub');
+    if (ytSub) {
+      const channelId = ytSub.dataset.channelId;
+      if (!channelId) return;
+      try {
+        const r = await fetch('/api/youtube/subscribe', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ channelId }),
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok || !d.ok) throw new Error(d.error || 'No se pudo suscribir por API.');
+        state.yt.subscribedIds.add(channelId);
+        toast(d.already ? 'Ya estabas suscrito a este canal' : 'Suscrito al canal desde VANTS TRACK');
+        render();
+      } catch (err) {
+        toast(String(err?.message || err));
+      }
+      return;
+    }
 
     const ytPlay = t.closest('[data-yt-play]');
     if (ytPlay) { state.modal = { type: 'yt-play', id: ytPlay.dataset.ytPlay }; renderModals(); return; }

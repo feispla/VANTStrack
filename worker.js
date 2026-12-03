@@ -789,6 +789,15 @@ export default {
     if (url.pathname === '/api/youtube/channel' && request.method === 'GET') {
       return handleYouTubeChannel(env, url);
     }
+    if (url.pathname === '/api/youtube/auto-config' && (request.method === 'GET' || request.method === 'POST')) {
+      return handleYouTubeAutoConfig(request, env);
+    }
+    if (url.pathname === '/api/youtube/subscribe' && request.method === 'POST') {
+      return handleYouTubeSubscribe(request, env);
+    }
+    if (url.pathname === '/api/youtube/upload' && request.method === 'POST') {
+      return handleYouTubeUpload(request, env);
+    }
 
     // Serve static web assets for all other routes
     return env.ASSETS.fetch(request);
@@ -1042,10 +1051,10 @@ const NATIVE_OAUTH_PROVIDERS = {
     type: 'oauth2',
     authorize: 'https://accounts.google.com/o/oauth2/v2/auth',
     token: 'https://oauth2.googleapis.com/token',
-    scope: 'https://www.googleapis.com/auth/youtube.readonly',
+    scope: 'https://www.googleapis.com/auth/youtube.readonly https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.force-ssl',
     pkce: true,
     basicAuth: false,
-    extras: { access_type: 'online' },
+    extras: { access_type: 'offline', prompt: 'consent', include_granted_scopes: 'true' },
     clientId: (env) => env.GOOGLE_CLIENT_ID || '238603325169-k1kv9sd18gj09skun2570etpdnnkqj5b.apps.googleusercontent.com',
     clientSecret: (env) => env.GOOGLE_CLIENT_SECRET || '',
     profile: async (accessToken) => {
@@ -1057,7 +1066,7 @@ const NATIVE_OAUTH_PROVIDERS = {
       const handle = ch?.snippet?.customUrl || ch?.snippet?.title || ch?.id;
       if (!handle) throw new Error('perfil_youtube');
       const clean = String(handle).replace(/^@/, '');
-      return { handle: `@${clean}`, profileUrl: `https://www.youtube.com/@${encodeURIComponent(clean)}` };
+      return { handle: `@${clean}`, profileUrl: `https://www.youtube.com/@${encodeURIComponent(clean)}`, channelId: ch?.id || null };
     },
   },
 };
@@ -1422,11 +1431,19 @@ async function handleNativeLinker(request, env, url, provider, action) {
 
     const prof = await cfg.profile(tok.access_token, tok, env);
     await saveVerifiedAccount(env, sess.id, provider, prof.handle, prof.profileUrl, `${provider}_oauth`);
+    if (provider === 'youtube' && tok.refresh_token) {
+      await saveYouTubeOAuth(env, sess.id, {
+        channelId: prof.channelId || '',
+        channelHandle: prof.handle || '',
+        refreshToken: tok.refresh_token,
+        scope: tok.scope || '',
+      }).catch(() => {});
+    }
 
     return new Response(null, {
       status: 302,
       headers: {
-        Location: `${url.origin}/?linked=${encodeURIComponent(provider)}#perfil/cuentas`,
+        Location: `${url.origin}/?linked=${encodeURIComponent(provider)}#${provider === 'youtube' ? 'youtube' : 'perfil/cuentas'}`,
         'Set-Cookie': cookieStr(LINK_STATE_COOKIE, '', 0),
         'Cache-Control': 'no-store',
       },
@@ -1614,11 +1631,18 @@ async function handleYouTubeChannel(env, url) {
       }).filter(Boolean);
     }
 
+    const allFetched = videos;
+    const longVideos = allFetched.filter((v) => !v.isShort);
+    const shortsCount = allFetched.length - longVideos.length;
+    const lastPublishedAt = allFetched[0]?.publishedAt || null;
+
     const payload = {
       ok: true,
       fetchedAt: new Date().toISOString(),
       channel,
-      videos,
+      videos: longVideos,
+      shortsCount,
+      lastPublishedAt,
       communityChannels,
     };
 
@@ -1631,5 +1655,241 @@ async function handleYouTubeChannel(env, url) {
     });
   } catch (err) {
     return json({ ok: false, error: String(err?.message || err) }, 502);
+  }
+}
+
+// ---------- YouTube OAuth Encrypted Token Store + Auto-Upload & Subscribe APIs ----------
+async function ytAesKey(env) {
+  const seed = String(env.SESSION_SECRET || env.GOOGLE_CLIENT_SECRET || '');
+  if (!seed) throw new Error('sin_clave_cifrado');
+  const raw = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('vt-yt-aes:' + seed));
+  return crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+}
+
+async function ytEncrypt(env, plain) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await ytAesKey(env), new TextEncoder().encode(plain)));
+  return `${b64uEncode(iv)}.${b64uEncode(ct)}`;
+}
+
+async function ytDecrypt(env, cipher) {
+  const [ivS, ctS] = String(cipher || '').split('.');
+  if (!ivS || !ctS) throw new Error('token_invalido');
+  const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64uDecode(ivS) }, await ytAesKey(env), b64uDecode(ctS));
+  return new TextDecoder().decode(pt);
+}
+
+async function ensureYouTubeOAuthTable(db) {
+  if (!db) return;
+  await db.prepare(
+    `CREATE TABLE IF NOT EXISTS track_youtube_oauth (
+      discord_id TEXT PRIMARY KEY,
+      channel_id TEXT,
+      channel_handle TEXT,
+      refresh_enc TEXT,
+      scope TEXT,
+      auto_upload INTEGER DEFAULT 1,
+      default_privacy TEXT DEFAULT 'unlisted',
+      default_format TEXT DEFAULT 'short',
+      updated_at TEXT DEFAULT (datetime('now'))
+    )`
+  ).run().catch(() => {});
+}
+
+async function saveYouTubeOAuth(env, discordId, { channelId, channelHandle, refreshToken, scope }) {
+  if (!env.DB) return;
+  await ensureYouTubeOAuthTable(env.DB);
+  const encTok = await ytEncrypt(env, refreshToken);
+  await env.DB.prepare(
+    `INSERT INTO track_youtube_oauth (discord_id, channel_id, channel_handle, refresh_enc, scope, updated_at)
+     VALUES (?, ?, ?, ?, ?, datetime('now'))
+     ON CONFLICT(discord_id) DO UPDATE SET
+       channel_id = excluded.channel_id,
+       channel_handle = excluded.channel_handle,
+       refresh_enc = excluded.refresh_enc,
+       scope = excluded.scope,
+       updated_at = datetime('now')`
+  ).bind(String(discordId), channelId, channelHandle, encTok, scope).run();
+}
+
+async function getYouTubeAccessToken(env, discordId) {
+  const cid = env.GOOGLE_CLIENT_ID || '238603325169-k1kv9sd18gj09skun2570etpdnnkqj5b.apps.googleusercontent.com';
+  const csec = env.GOOGLE_CLIENT_SECRET || '';
+  if (!cid || !csec) throw new Error('falta_google_client_secret');
+  if (!env.DB) throw new Error('db_no_disponible');
+  await ensureYouTubeOAuthTable(env.DB);
+  const row = await env.DB.prepare('SELECT refresh_enc, scope FROM track_youtube_oauth WHERE discord_id = ?').bind(String(discordId)).first();
+  if (!row?.refresh_enc) throw new Error('youtube_no_conectado');
+  const rt = await ytDecrypt(env, row.refresh_enc);
+  const r = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      client_id: cid,
+      client_secret: csec,
+      grant_type: 'refresh_token',
+      refresh_token: rt,
+    }).toString(),
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok || !d.access_token) throw new Error(d.error === 'invalid_grant' ? 'youtube_reconectar' : `google_token_${r.status}`);
+  return { accessToken: d.access_token, scope: row.scope || '' };
+}
+
+async function handleYouTubeAutoConfig(request, env) {
+  const cookies = parseCookies(request.headers.get('Cookie') || '');
+  const sess = await verifySession(cookies[SESSION_COOKIE], env);
+  const oauthConfigured = Boolean((env.GOOGLE_CLIENT_ID || '238603325169-k1kv9sd18gj09skun2570etpdnnkqj5b.apps.googleusercontent.com') && env.GOOGLE_CLIENT_SECRET);
+
+  if (request.method === 'GET') {
+    if (!sess || !env.DB) {
+      return jsonNoStore({
+        ok: true,
+        authenticated: Boolean(sess),
+        oauthConfigured,
+        connected: false,
+        autoUpload: true,
+        privacy: 'unlisted',
+        format: 'short',
+        channelHandle: null,
+      });
+    }
+    await ensureYouTubeOAuthTable(env.DB);
+    const row = await env.DB.prepare(
+      'SELECT channel_id, channel_handle, refresh_enc, scope, auto_upload, default_privacy, default_format FROM track_youtube_oauth WHERE discord_id = ?'
+    ).bind(String(sess.id)).first().catch(() => null);
+    return jsonNoStore({
+      ok: true,
+      authenticated: true,
+      oauthConfigured,
+      connected: Boolean(row?.refresh_enc),
+      canUpload: Boolean(row?.refresh_enc && String(row?.scope || '').includes('youtube.upload')),
+      canSubscribe: Boolean(row?.refresh_enc && String(row?.scope || '').includes('youtube.force-ssl')),
+      channelId: row?.channel_id || null,
+      channelHandle: row?.channel_handle || null,
+      autoUpload: row ? Boolean(row.auto_upload) : true,
+      privacy: row?.default_privacy || 'unlisted',
+      format: row?.default_format || 'short',
+    });
+  }
+
+  if (!sess) return jsonNoStore({ ok: false, error: 'Inicia sesión con Discord primero.' }, 401);
+  if (!env.DB) return jsonNoStore({ ok: false, error: 'Base D1 no disponible.' }, 500);
+  const body = await request.json().catch(() => ({}));
+  const autoUpload = body.autoUpload === false ? 0 : 1;
+  const privacy = ['public', 'unlisted', 'private'].includes(body.privacy) ? body.privacy : 'unlisted';
+  const format = ['short', 'long'].includes(body.format) ? body.format : 'short';
+  await ensureYouTubeOAuthTable(env.DB);
+  await env.DB.prepare(
+    `INSERT INTO track_youtube_oauth (discord_id, auto_upload, default_privacy, default_format, updated_at)
+     VALUES (?, ?, ?, ?, datetime('now'))
+     ON CONFLICT(discord_id) DO UPDATE SET
+       auto_upload = excluded.auto_upload,
+       default_privacy = excluded.default_privacy,
+       default_format = excluded.default_format,
+       updated_at = datetime('now')`
+  ).bind(String(sess.id), autoUpload, privacy, format).run();
+  return jsonNoStore({ ok: true, autoUpload: Boolean(autoUpload), privacy, format });
+}
+
+async function handleYouTubeSubscribe(request, env) {
+  const cookies = parseCookies(request.headers.get('Cookie') || '');
+  const sess = await verifySession(cookies[SESSION_COOKIE], env);
+  if (!sess) return jsonNoStore({ ok: false, error: 'Inicia sesión con Discord y conecta tu YouTube para suscribirte desde la web.' }, 401);
+  const body = await request.json().catch(() => ({}));
+  const channelId = String(body.channelId || '').trim();
+  if (!/^UC[\w-]{20,30}$/.test(channelId)) return jsonNoStore({ ok: false, error: 'Canal de YouTube inválido.' }, 400);
+  try {
+    const { accessToken } = await getYouTubeAccessToken(env, sess.id);
+    const r = await fetch('https://www.googleapis.com/youtube/v3/subscriptions?part=snippet', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        snippet: {
+          resourceId: { kind: 'youtube#channel', channelId },
+        },
+      }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (r.ok) return jsonNoStore({ ok: true, subscribed: true, already: false });
+    const reason = d?.error?.errors?.[0]?.reason || '';
+    if (reason === 'subscriptionDuplicate') return jsonNoStore({ ok: true, subscribed: true, already: true });
+    return jsonNoStore({ ok: false, error: d?.error?.message || `youtube_sub_${r.status}` }, r.status);
+  } catch (err) {
+    return jsonNoStore({ ok: false, error: String(err?.message || err) }, 400);
+  }
+}
+
+async function handleYouTubeUpload(request, env) {
+  const cookies = parseCookies(request.headers.get('Cookie') || '');
+  const sess = await verifySession(cookies[SESSION_COOKIE], env);
+  if (!sess) return jsonNoStore({ ok: false, error: 'Inicia sesión con Discord primero.' }, 401);
+  try {
+    const { accessToken } = await getYouTubeAccessToken(env, sess.id);
+    const fd = await request.formData();
+    const file = fd.get('video');
+    if (!file || typeof file === 'string') return jsonNoStore({ ok: false, error: 'Selecciona un archivo de video (MP4 o WebM).' }, 400);
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (!bytes.length || bytes.length > 80 * 1024 * 1024) {
+      return jsonNoStore({ ok: false, error: 'El clip debe pesar entre 1 KB y 80 MB.' }, 400);
+    }
+    const format = String(fd.get('format') || 'short') === 'long' ? 'long' : 'short';
+    const privacy = ['public', 'unlisted', 'private'].includes(String(fd.get('privacy') || '')) ? String(fd.get('privacy')) : 'unlisted';
+    const game = String(fd.get('game') || 'VALORANT').trim().slice(0, 40);
+    const rawTitle = String(fd.get('title') || `Clip de ${game} · VANTS`).replace(/[<>]/g, '').trim().slice(0, 95);
+    const rawDesc = String(fd.get('description') || `Clip capturado con VANTS TRACK · ${game}\nhttps://track.vants.cc`).replace(/[<>]/g, '').trim();
+    const description = format === 'short' && !/#shorts/i.test(rawDesc) ? `${rawDesc}\n#Shorts` : rawDesc;
+    const mime = file.type || 'video/mp4';
+
+    const initRes = await fetch('https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json; charset=UTF-8',
+        'X-Upload-Content-Type': mime,
+        'X-Upload-Content-Length': String(bytes.length),
+      },
+      body: JSON.stringify({
+        snippet: {
+          title: rawTitle,
+          description,
+          tags: [game, 'VANTS', 'VANTS TRACK', 'clips', 'gaming'],
+          categoryId: '20',
+          defaultLanguage: 'es',
+        },
+        status: {
+          privacyStatus: privacy,
+          selfDeclaredMadeForKids: false,
+        },
+      }),
+    });
+    if (!initRes.ok) {
+      const errD = await initRes.json().catch(() => ({}));
+      return jsonNoStore({ ok: false, error: errD?.error?.message || `youtube_init_${initRes.status}` }, initRes.status);
+    }
+    const uploadUrl = initRes.headers.get('location');
+    if (!uploadUrl || !uploadUrl.startsWith('https://www.googleapis.com/upload/youtube/')) {
+      return jsonNoStore({ ok: false, error: 'No se recibió la URL de subida de YouTube.' }, 502);
+    }
+    const putRes = await fetch(uploadUrl, {
+      method: 'PUT',
+      headers: { 'Content-Type': mime, 'Content-Length': String(bytes.length) },
+      body: bytes,
+    });
+    const vid = await putRes.json().catch(() => ({}));
+    if (!putRes.ok || !vid.id) {
+      return jsonNoStore({ ok: false, error: vid?.error?.message || `youtube_upload_${putRes.status}` }, putRes.status);
+    }
+    return jsonNoStore({
+      ok: true,
+      videoId: vid.id,
+      url: format === 'short' ? `https://www.youtube.com/shorts/${vid.id}` : `https://youtu.be/${vid.id}`,
+      privacy,
+    });
+  } catch (err) {
+    return jsonNoStore({ ok: false, error: String(err?.message || err) }, 400);
   }
 }
