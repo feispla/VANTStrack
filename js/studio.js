@@ -236,6 +236,12 @@
       persistStaticDb();
       return { clip, clips: db.clips };
     }
+    if (path === '/api/clips/like') {
+      const c = db.clips.find((x) => x.id === body.clipId);
+      if (c) { c.liked = !c.liked; c.likes = Math.max(0, (c.likes || 0) + (c.liked ? 1 : -1)); }
+      persistStaticDb();
+      return { clip: c, clips: db.clips };
+    }
     if (path === '/api/tournaments/create') {
       const t = { id: 't_' + Date.now().toString(36), title: String(body.title || '').trim().toUpperCase(), game: body.game || 'VALORANT', platform: 'PC', prize: body.prize || '$500 USD', date: 'Próx. Sáb · 19:00 VET', format: '5v5 · Eliminación directa', slotsMax: Number(body.slotsMax) || 16, image: 'assets/hero-arena.jpg', teams: [] };
       db.tournaments.unshift(t);
@@ -304,6 +310,7 @@
     comp: '#perfil/torneos',
     integrations: '#perfil/integraciones',
     dashboard: '#perfil/dashboard',
+    clips: '#perfil/clips',
   };
   const PAGE_HASH = {
     games: '#juegos',
@@ -331,6 +338,7 @@
     else if (h === '#perfil/torneos') { state.page = 'profile'; state.profileSeason = 'comp'; }
     else if (h === '#perfil/integraciones' || h === '#integraciones') { state.page = 'profile'; state.profileSeason = 'integrations'; }
     else if (h === '#perfil/dashboard' || h === '#dashboard') { state.page = 'profile'; state.profileSeason = 'dashboard'; }
+    else if (h === '#perfil/clips' || h === '#clips') { state.page = 'profile'; state.profileSeason = 'clips'; }
     else if (h === '#perfil' || h === '#perfil/temporada-4') { state.page = 'profile'; state.profileSeason = 's4'; }
     else syncHash();
     if (shouldRender) render();
@@ -993,42 +1001,20 @@
             </div>
           </div>
 
-          <div class="two-col">
-            <div class="matte-card">
-              <h3>Agentes Más Jugados</h3>
-              <table class="stat-table">
-                <thead><tr><th>Agente</th><th>Win%</th><th>KD</th><th>ACS</th></tr></thead>
-                <tbody>
-                  ${agents.map((a) => `
-                    <tr>
-                      <td><div class="ag-cell"><span class="ag-badge" style="background:${a.color}">${esc(a.name.charAt(0))}</span>${esc(a.name)}</div></td>
-                      <td>${esc(a.win)}</td>
-                      <td>${esc(a.kd)}</td>
-                      <td>${a.score}</td>
-                    </tr>`).join('')}
-                </tbody>
-              </table>
-            </div>
-
-            <div class="matte-card">
-              <div style="display:flex;justify-content:space-between;align-items:center">
-                <h3>Clips Destacados</h3>
-                <button class="btn btn-outline btn-sm js-open-clip">+ Subir</button>
-              </div>
-              <div style="display:flex;flex-direction:column;gap:8px">
-                ${playerClips.map((c) => `
-                  <button class="clip-row" data-play-clip="${c.id}">
-                    <div class="clip-thumb-sm"><img src="${c.thumb}" alt="${esc(c.title)}"><span>${SVG.play}</span></div>
-                    <div class="clip-info">
-                      <b>${esc(c.title)}</b>
-                      <div class="tag-line">
-                        <span class="dot-pill"><i style="background:var(--cyan)"></i>${esc(c.game)}</span>
-                        <span class="dot-pill"><i style="background:var(--teal)"></i>${esc(c.duration)}</span>
-                      </div>
-                    </div>
-                  </button>`).join('')}
-              </div>
-            </div>
+          <div class="matte-card">
+            <h3>Agentes Más Jugados</h3>
+            <table class="stat-table">
+              <thead><tr><th>Agente</th><th>Win%</th><th>KD</th><th>ACS</th></tr></thead>
+              <tbody>
+                ${agents.map((a) => `
+                  <tr>
+                    <td><div class="ag-cell"><span class="ag-badge" style="background:${a.color}">${esc(a.name.charAt(0))}</span>${esc(a.name)}</div></td>
+                    <td>${esc(a.win)}</td>
+                    <td>${esc(a.kd)}</td>
+                    <td>${a.score}</td>
+                  </tr>`).join('')}
+              </tbody>
+            </table>
           </div>
         </div>
       </div>`;
@@ -1359,6 +1345,48 @@
           <button type="submit" class="btn btn-red">Publicar</button>
         </form>
       </div>`;
+    } else if (season === 'clips') {
+      const totalLikes = state.clips.reduce((a, c) => a + Number(c.likes || 0), 0);
+      tabBody = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+        <div>
+          <h2 style="font-size:20px">Clips Destacados · VANTS Clipper</h2>
+          <p style="font-size:13px;color:var(--tx-3);margin-top:4px">Mejores jugadas a 60 FPS capturadas y compartidas desde tu perfil.</p>
+        </div>
+        <div style="display:flex;gap:10px">
+          <button class="btn btn-outline btn-sm js-go-clips-chat">Canal #clips-jugadas</button>
+          <button class="btn btn-red btn-sm js-open-clip">+ Subir clip</button>
+        </div>
+      </div>
+
+      <div class="kpi-row" style="margin-bottom:0">
+        <div class="kpi-box"><small>Clips Publicados</small><b>${state.clips.length}</b><span>Galería del perfil</span></div>
+        <div class="kpi-box"><small>Me Gusta Totales</small><b>${totalLikes}</b><span>Reacciones verificadas</span></div>
+        <div class="kpi-box"><small>Calidad Clipper</small><b>1080p60</b><span>Sin impacto en FPS</span></div>
+        <div class="kpi-box"><small>Canal Vinculado</small><b>#clips</b><span>Compartido automático</span></div>
+      </div>
+
+      <div class="clips-grid">
+        ${state.clips.map((c) => `
+          <article class="clip-card">
+            <button type="button" class="clip-card-thumb" data-play-clip="${c.id}">
+              <img src="${c.thumb}" alt="${esc(c.title)}">
+              <div class="clip-play-pill"><span>${SVG.play}</span></div>
+              <span class="clip-dur">${esc(c.duration)}</span>
+            </button>
+            <div class="clip-card-body">
+              <div class="tag-line">
+                <span class="dot-pill"><i style="background:var(--cyan)"></i>${esc(c.game)}</span>
+                <span class="dot-pill"><i style="background:var(--teal)"></i>${esc(c.tag || '60FPS')}</span>
+              </div>
+              <h4>${esc(c.title)}</h4>
+              <div class="clip-card-foot">
+                <span>${esc(c.author)} · ${esc(c.time || 'Reciente')}</span>
+                <button type="button" class="clip-like-btn ${c.liked ? 'liked' : ''}" data-like-clip="${c.id}">${c.liked ? '♥' : '♡'} ${c.likes || 0}</button>
+              </div>
+            </div>
+          </article>`).join('')}
+      </div>`;
     }
 
     return `
@@ -1418,6 +1446,7 @@
           <a href="#perfil/torneos" class="prof-tab ${season === 'comp' ? 'active' : ''}" data-pseason="comp">Torneos VANTS</a>
           <a href="#perfil/integraciones" class="prof-tab ${season === 'integrations' ? 'active' : ''}" data-pseason="integrations">Integraciones</a>
           <a href="#perfil/dashboard" class="prof-tab ${season === 'dashboard' ? 'active' : ''}" data-pseason="dashboard">Dashboard</a>
+          <a href="#perfil/clips" class="prof-tab ${season === 'clips' ? 'active' : ''}" data-pseason="clips">Clips Destacados</a>
         </nav>
         <button class="btn btn-outline btn-sm" data-page="tracker">Abrir Tracker</button>
       </div>
@@ -1971,6 +2000,7 @@
     }
     if (t.closest('.js-my-profile')) { state.viewedPlayer = null; state.page = 'profile'; syncHash(); window.scrollTo(0, 0); render(); return; }
     if (t.closest('.js-go-tourney-chat')) { state.channelId = 'torneos-activos'; state.page = 'community'; syncHash(); window.scrollTo(0, 0); render(); return; }
+    if (t.closest('.js-go-clips-chat')) { state.channelId = 'clips-jugadas'; state.page = 'community'; syncHash(); window.scrollTo(0, 0); render(); return; }
     if (t.closest('.js-share-profile')) {
       const name = state.viewedPlayer ? state.viewedPlayer.player : `${state.user.handle} ${state.user.tag || '#VANTS'}`;
       navigator.clipboard?.writeText(name).catch(() => {});
@@ -2062,6 +2092,12 @@
     const dt = t.closest('[data-del-t]');
     if (dt) {
       try { const d = await api('/api/tournaments/delete', { tournamentId: dt.dataset.delT }); state.tournaments = d.tournaments; toast('Torneo eliminado'); render(); } catch {}
+      return;
+    }
+
+    const lc = t.closest('[data-like-clip]');
+    if (lc) {
+      try { const d = await api('/api/clips/like', { clipId: lc.dataset.likeClip }); state.clips = d.clips; render(); } catch {}
       return;
     }
 
