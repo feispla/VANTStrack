@@ -1,4 +1,4 @@
-// VANTS TRACK — Cloudflare Worker (Static Assets + Live Discord Members & ValoTracker API)
+// VANTS TRACK — Cloudflare Worker (Static Assets + Live Automatic Discord & ValoTracker Sync)
 const TIER_NAMES = {
   3: 'Hierro 1', 4: 'Hierro 2', 5: 'Hierro 3',
   6: 'Bronce 1', 7: 'Bronce 2', 8: 'Bronce 3',
@@ -10,103 +10,353 @@ const TIER_NAMES = {
   24: 'Inmortal 1', 25: 'Inmortal 2', 26: 'Inmortal 3',
   27: 'Radiante',
 };
+
 const DIVISION_BASE = [
-  { tier: 27, name: 'Radiante', color: '#ffffaa' },
-  { tier: 24, name: 'Inmortal', color: '#bb3d65' },
-  { tier: 21, name: 'Ascendente', color: '#6ae2af' },
-  { tier: 18, name: 'Diamante', color: '#b489c4' },
-  { tier: 15, name: 'Platino', color: '#59a9b6' },
-  { tier: 12, name: 'Oro', color: '#eccf56' },
-  { tier: 9,  name: 'Plata', color: '#bbc2c2' },
-  { tier: 6,  name: 'Bronce', color: '#a5855d' },
-  { tier: 3,  name: 'Hierro', color: '#868986' },
+  { tier: 27, name: 'Radiante', color: '#ffffaa', aliases: ['radiante', 'radiant'] },
+  { tier: 24, name: 'Inmortal', color: '#bb3d65', aliases: ['inmortal', 'immortal'] },
+  { tier: 21, name: 'Ascendente', color: '#6ae2af', aliases: ['ascendente', 'ascendant'] },
+  { tier: 18, name: 'Diamante', color: '#b489c4', aliases: ['diamante', 'diamond'] },
+  { tier: 15, name: 'Platino', color: '#59a9b6', aliases: ['platino', 'platinum'] },
+  { tier: 12, name: 'Oro', color: '#eccf56', aliases: ['oro', 'gold'] },
+  { tier: 9,  name: 'Plata', color: '#bbc2c2', aliases: ['plata', 'silver'] },
+  { tier: 6,  name: 'Bronce', color: '#a5855d', aliases: ['bronce', 'bronze'] },
+  { tier: 3,  name: 'Hierro', color: '#868986', aliases: ['hierro', 'iron'] },
 ];
+
+const REGION_ROLES = ['latam', 'las', 'lan', 'na', 'eu', 'br', 'ap', 'kr'];
+
+function normText(s) {
+  return String(s || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
+function parseValorantRole(roleName) {
+  const n = normText(roleName);
+  if (!n) return null;
+  for (const div of DIVISION_BASE) {
+    for (const alias of div.aliases) {
+      const re = new RegExp(`(?:^|[^a-z])${alias}(?:\\s*(iii|ii|i|[123]))?(?:$|[^a-z0-9])`, 'i');
+      const m = n.match(re);
+      if (m) {
+        if (div.tier === 27) {
+          return { tier_id: 27, division: null, tier: 'Radiante', base: div };
+        }
+        const subRaw = (m[1] || '').toLowerCase();
+        const sub = subRaw === '3' || subRaw === 'iii' ? 3 : subRaw === '2' || subRaw === 'ii' ? 2 : subRaw === '1' || subRaw === 'i' ? 1 : null;
+        const tid = sub ? div.tier + (sub - 1) : div.tier;
+        return {
+          tier_id: tid,
+          division: sub,
+          tier: sub ? TIER_NAMES[tid] : div.name,
+          base: div,
+        };
+      }
+    }
+  }
+  return null;
+}
+
+function parseRegionFromRoles(roleObjects) {
+  for (const r of roleObjects) {
+    const n = normText(r.name);
+    if (REGION_ROLES.includes(n)) return n.toUpperCase();
+  }
+  return 'LATAM';
+}
+
+function getDivByTier(tierId) {
+  const t = Number(tierId) || 0;
+  return DIVISION_BASE.find((d) => (d.tier === 27 ? t === 27 : t >= d.tier && t < d.tier + 3)) || null;
+}
+
+function buildTierLabel(tierId, division) {
+  const tid = Number(tierId) || 0;
+  if (!tid) return 'Sin clasificar';
+  const div = getDivByTier(tid);
+  if (tid === 27) return 'Radiante';
+  return division ? (TIER_NAMES[tid] || div?.name || 'Sin clasificar') : (div?.name || TIER_NAMES[tid] || 'Sin clasificar');
+}
+
+async function fetchGuildSnapshot(env, guildId) {
+  // Always fetch public widget (online presence + instant invite)
+  let widget = null;
+  try {
+    const wRes = await fetch(`https://discord.com/api/guilds/${guildId}/widget.json`, {
+      cf: { cacheTtl: 25, cacheEverything: true },
+    });
+    if (wRes.ok) widget = await wRes.json();
+  } catch {}
+
+  const onlineByName = new Map();
+  if (widget?.members) {
+    for (const wm of widget.members) {
+      const k = normText(wm.username);
+      if (k) onlineByName.set(k, wm);
+    }
+  }
+
+  // Pull D1 ValoTracker cache + vants_links in parallel so both sources reinforce each other
+  const vtByDiscordId = new Map();
+  const vantsLinkByDiscordId = new Map();
+  let ultima = null;
+
+  if (env.DB) {
+    const [vtRows, linkRows, stateRow] = await Promise.all([
+      env.DB.prepare(
+        'SELECT discord_id, tier_id, division, region, visto FROM integ_valotracker WHERE fuera = 0'
+      ).all().catch(() => ({ results: [] })),
+      env.DB.prepare(
+        `SELECT l.platform_user_id AS discord_id, l.handle, l.avatar_url,
+                COALESCE(pf.nickname, pl.display_name, l.handle) AS nick
+         FROM vants_links l
+         LEFT JOIN perfiles_publicos pf ON pf.auth0_sub = l.auth0_sub
+         LEFT JOIN players pl ON pl.id = l.player_id
+         WHERE l.platform = 'discord'`
+      ).all().catch(() => ({ results: [] })),
+      env.DB.prepare(
+        "SELECT valor FROM integ_estado WHERE clave = 'valotracker_sync' LIMIT 1"
+      ).first().catch(() => null),
+    ]);
+    for (const r of (vtRows.results || [])) vtByDiscordId.set(String(r.discord_id), r);
+    for (const l of (linkRows.results || [])) vantsLinkByDiscordId.set(String(l.discord_id), l);
+    if (stateRow?.valor) {
+      try { ultima = JSON.parse(stateRow.valor); } catch {}
+    }
+  }
+
+  // Live Discord Bot API fetch (every member who joins Discord appears automatically!)
+  if (env.DISCORD_BOT_TOKEN) {
+    const headers = {
+      Authorization: `Bot ${env.DISCORD_BOT_TOKEN}`,
+      'User-Agent': 'VANTS-TRACK (https://track.vants.cc, 1.0)',
+    };
+    try {
+      const [gRes, mRes, rRes] = await Promise.all([
+        fetch(`https://discord.com/api/v10/guilds/${guildId}?with_counts=true`, { headers }),
+        fetch(`https://discord.com/api/v10/guilds/${guildId}/members?limit=1000`, { headers }),
+        fetch(`https://discord.com/api/v10/guilds/${guildId}/roles`, { headers }),
+      ]);
+
+      if (mRes.ok) {
+        const guild = gRes.ok ? await gRes.json() : null;
+        const rawMembers = await mRes.json();
+        const rawRoles = rRes.ok ? await rRes.json() : [];
+
+        const roleMap = new Map();
+        for (const r of rawRoles) roleMap.set(r.id, r);
+
+        const members = rawMembers
+          .filter((m) => m.user && !m.user.bot)
+          .map((m) => {
+            const u = m.user;
+            const uid = String(u.id);
+            const displayName = m.nick || u.global_name || u.username;
+            const live = onlineByName.get(normText(displayName)) || onlineByName.get(normText(u.username)) || onlineByName.get(normText(u.global_name));
+
+            const avatarUrl = m.avatar
+              ? `https://cdn.discordapp.com/guilds/${guildId}/users/${uid}/avatars/${m.avatar}.png?size=256`
+              : u.avatar
+                ? `https://cdn.discordapp.com/avatars/${uid}/${u.avatar}.png?size=256`
+                : `https://cdn.discordapp.com/embed/avatars/${Number(BigInt(uid) >> 22n) % 6}.png`;
+
+            const memberRoles = (m.roles || [])
+              .map((rid) => roleMap.get(rid))
+              .filter(Boolean)
+              .sort((a, b) => (b.position || 0) - (a.position || 0));
+
+            // 1. Live rank directly from Discord ValoTracker role (instant, zero delay!)
+            let bestRank = null;
+            const nonRankRoles = [];
+            for (const r of memberRoles) {
+              const parsed = parseValorantRole(r.name);
+              if (parsed) {
+                if (!bestRank || parsed.tier_id > bestRank.tier_id) bestRank = parsed;
+              } else if (r.name && r.name !== '@everyone') {
+                nonRankRoles.push({
+                  name: r.name,
+                  color: r.color ? '#' + r.color.toString(16).padStart(6, '0') : '#5865f2',
+                });
+              }
+            }
+
+            // 2. Fallback / enrichment from D1 integ_valotracker
+            const d1 = vtByDiscordId.get(uid);
+            const vlink = vantsLinkByDiscordId.get(uid);
+
+            let tierId = bestRank?.tier_id || 0;
+            let division = bestRank?.division ?? null;
+            let tierName = bestRank?.tier || 'Sin clasificar';
+            let region = parseRegionFromRoles(memberRoles);
+            let visto = new Date().toISOString();
+
+            if (!tierId && d1?.tier_id != null) {
+              tierId = Number(d1.tier_id) || 0;
+              division = d1.division ?? null;
+              tierName = buildTierLabel(tierId, division);
+            } else if (tierId && d1?.tier_id != null && d1.division && !division) {
+              const d1Base = getDivByTier(d1.tier_id);
+              const liveBase = getDivByTier(tierId);
+              if (d1Base && liveBase && d1Base.tier === liveBase.tier) {
+                tierId = Number(d1.tier_id);
+                division = d1.division;
+                tierName = buildTierLabel(tierId, division);
+              }
+            }
+            if (d1?.region && region === 'LATAM') region = String(d1.region).toUpperCase();
+            if (d1?.visto) visto = d1.visto;
+
+            const divMeta = getDivByTier(tierId);
+            const topRole = nonRankRoles[0] || memberRoles[0];
+            const roleColor = topRole?.color
+              ? (typeof topRole.color === 'string' ? topRole.color : '#' + topRole.color.toString(16).padStart(6, '0'))
+              : '#5865f2';
+
+            return {
+              id: uid,
+              username: u.username,
+              displayName,
+              vantsNick: vlink?.nick || null,
+              vantsLinked: Boolean(vlink),
+              avatar: avatarUrl,
+              role: topRole?.name || 'Miembro',
+              roleColor,
+              roles: memberRoles.filter((r) => r.name && r.name !== '@everyone').slice(0, 6).map((r) => ({
+                name: r.name,
+                color: r.color ? '#' + r.color.toString(16).padStart(6, '0') : '#8b93a7',
+              })),
+              joinedAt: m.joined_at || null,
+              status: live?.status || 'offline',
+              online: Boolean(live),
+              activity: live?.game?.name || '',
+              rank: {
+                tier_id: tierId,
+                division,
+                tier: tierName,
+                color: divMeta?.color || '#8b93a7',
+                icon: `assets/ranks/${tierId}.png`,
+                region,
+                visto,
+                fuente: tierId > 0 ? 'ValoTracker' : 'Discord',
+              },
+            };
+          })
+          .sort((a, b) => (b.rank.tier_id - a.rank.tier_id) || (b.online - a.online) || a.displayName.localeCompare(b.displayName, 'es'));
+
+        const guildIcon = guild?.icon
+          ? `https://cdn.discordapp.com/icons/${guildId}/${guild.icon}.png?size=128`
+          : null;
+        const guildBanner = guild?.banner
+          ? `https://cdn.discordapp.com/banners/${guildId}/${guild.banner}.png?size=512`
+          : null;
+
+        return {
+          source: 'bot_api',
+          needsToken: false,
+          botError: null,
+          ultima,
+          guild: {
+            id: guildId,
+            name: guild?.name || widget?.name || 'VANTS Creators',
+            description: guild?.description || '',
+            icon: guildIcon,
+            banner: guildBanner,
+            invite: widget?.instant_invite || '',
+            memberCount: members.length,
+            approximateMembers: guild?.approximate_member_count || members.length,
+            onlineCount: guild?.approximate_presence_count || widget?.presence_count || members.filter((x) => x.online).length,
+          },
+          members,
+        };
+      }
+    } catch (err) {
+      return {
+        source: 'widget_fallback',
+        needsToken: false,
+        botError: String(err?.message || err),
+        ultima,
+        guild: widget ? { id: guildId, name: widget.name, invite: widget.instant_invite || '', onlineCount: widget.presence_count || 0, memberCount: widget.members?.length || 0 } : null,
+        members: (widget?.members || []).map(mapWidgetMember),
+      };
+    }
+  }
+
+  return {
+    source: 'widget_only',
+    needsToken: true,
+    botError: null,
+    ultima,
+    guild: widget ? { id: guildId, name: widget.name, invite: widget.instant_invite || '', onlineCount: widget.presence_count || 0, memberCount: widget.members?.length || 0 } : null,
+    members: (widget?.members || []).map(mapWidgetMember),
+  };
+}
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    const defaultGuildId = env.DISCORD_GUILD_ID || '1546641331927908472';
 
-    // 1. Real ValoTracker Ranking + Discord Server Rank Distribution (live directly from D1 vantsbot-db)
+    // 1. Live Automatic ValoTracker + Discord Ranking & Distribution (ALL Discord members)
     if (url.pathname === '/api/valotracker' && request.method === 'GET') {
       try {
-        let distribution = [];
-        let jugadores = [];
-        let ultima = null;
-        let totalDiscord = 0;
+        const snap = await fetchGuildSnapshot(env, defaultGuildId);
+        const members = snap.members || [];
+        const byBase = new Map();
         let totalRanked = 0;
 
-        if (env.DB) {
-          const [rowsRes, linkedRes, stateRes] = await Promise.all([
-            env.DB.prepare(
-              'SELECT tier_id, COUNT(*) as n FROM integ_valotracker WHERE fuera = 0 GROUP BY tier_id ORDER BY tier_id DESC'
-            ).all().catch(() => ({ results: [] })),
-            env.DB.prepare(
-              `SELECT v.discord_id, v.tier_id, v.division, v.region, v.visto,
-                      l.handle AS discord_handle, l.avatar_url AS discord_avatar,
-                      COALESCE(pf.nickname, pl.display_name, l.handle) AS nick
-               FROM integ_valotracker v
-               INNER JOIN vants_links l ON l.platform = 'discord' AND l.platform_user_id = v.discord_id
-               LEFT JOIN perfiles_publicos pf ON pf.auth0_sub = l.auth0_sub
-               LEFT JOIN players pl ON pl.id = l.player_id
-               WHERE v.fuera = 0 AND v.tier_id IS NOT NULL
-               ORDER BY v.tier_id DESC, nick ASC`
-            ).all().catch(() => ({ results: [] })),
-            env.DB.prepare(
-              "SELECT valor FROM integ_estado WHERE clave = 'valotracker_sync' LIMIT 1"
-            ).first().catch(() => null),
-          ]);
-
-          if (stateRes?.valor) {
-            try { ultima = JSON.parse(stateRes.valor); } catch {}
+        for (const mb of members) {
+          const tid = mb.rank?.tier_id || 0;
+          if (tid > 0) {
+            totalRanked += 1;
+            const div = getDivByTier(tid);
+            if (div) byBase.set(div.tier, (byBase.get(div.tier) || 0) + 1);
           }
-
-          const rows = rowsRes.results || [];
-          const byBase = new Map();
-          for (const r of rows) {
-            const count = Number(r.n) || 0;
-            totalDiscord += count;
-            if (r.tier_id != null) {
-              totalRanked += count;
-              const t = Number(r.tier_id);
-              const div = DIVISION_BASE.find((d) => (d.tier === 27 ? t === 27 : t >= d.tier && t < d.tier + 3));
-              if (div) byBase.set(div.tier, (byBase.get(div.tier) || 0) + count);
-            }
-          }
-          distribution = DIVISION_BASE
-            .filter((d) => (byBase.get(d.tier) || 0) > 0)
-            .map((d) => ({
-              tier_id: d.tier,
-              name: d.name,
-              color: d.color,
-              icon: `assets/ranks/${d.tier}.png`,
-              count: byBase.get(d.tier) || 0,
-            }));
-
-          jugadores = (linkedRes.results || []).map((j, idx) => {
-            const tid = Number(j.tier_id) || 0;
-            const div = DIVISION_BASE.find((d) => (d.tier === 27 ? tid === 27 : tid >= d.tier && tid < d.tier + 3));
-            const tierName = j.division ? (TIER_NAMES[tid] || div?.name) : (div?.name || TIER_NAMES[tid] || 'Sin clasificar');
-            return {
-              pos: idx + 1,
-              discord_id: j.discord_id,
-              player: j.nick || j.discord_handle || 'Jugador',
-              avatar: j.discord_avatar || null,
-              tier_id: tid,
-              tier: tierName,
-              icon: `assets/ranks/${tid}.png`,
-              region: j.region ? String(j.region).toUpperCase() : 'LATAM',
-              actualizado: j.visto || null,
-              fuente: 'ValoTracker',
-            };
-          });
         }
+
+        const distribution = DIVISION_BASE
+          .filter((d) => (byBase.get(d.tier) || 0) > 0)
+          .map((d) => ({
+            tier_id: d.tier,
+            name: d.name,
+            color: d.color,
+            icon: `assets/ranks/${d.tier}.png`,
+            count: byBase.get(d.tier) || 0,
+          }));
+
+        const jugadores = members
+          .filter((mb) => (mb.rank?.tier_id || 0) > 0)
+          .map((mb, idx) => ({
+            pos: idx + 1,
+            discord_id: mb.id,
+            username: mb.username,
+            player: mb.displayName,
+            vantsNick: mb.vantsNick,
+            vantsLinked: mb.vantsLinked,
+            avatar: mb.avatar,
+            role: mb.role,
+            roles: mb.roles,
+            online: mb.online,
+            status: mb.status,
+            activity: mb.activity,
+            joinedAt: mb.joinedAt,
+            tier_id: mb.rank.tier_id,
+            tier: mb.rank.tier,
+            color: mb.rank.color,
+            icon: mb.rank.icon,
+            region: mb.rank.region || 'LATAM',
+            actualizado: mb.rank.visto || null,
+            fuente: 'ValoTracker',
+          }));
 
         return json({
           ok: true,
+          source: snap.source,
           fuente: 'valotracker',
-          totalDiscord,
+          totalDiscord: members.length,
           totalRanked,
-          ultima,
+          ultima: snap.ultima,
           distribution,
           jugadores,
         }, 200);
@@ -115,178 +365,88 @@ export default {
       }
     }
 
-    // 2. Lookup individual Discord ID in D1 integ_valotracker (for 1-click Profile Rank Sync)
+    // 2. Live Lookup by Discord ID or Username (instant Discord Bot + D1 fallback)
     if (url.pathname === '/api/valotracker/lookup' && request.method === 'GET') {
       const discordId = String(url.searchParams.get('discordId') || '').trim();
-      if (!/^\d{15,22}$/.test(discordId)) {
-        return json({ ok: false, error: 'Ingresa un Discord ID numérico válido (17-20 dígitos).' }, 400);
-      }
-      if (!env.DB) return json({ ok: false, error: 'Base D1 no conectada' }, 500);
+      const query = normText(url.searchParams.get('q') || '');
 
-      const row = await env.DB.prepare(
-        'SELECT discord_id, tier_id, division, region, fuera, visto FROM integ_valotracker WHERE discord_id = ? LIMIT 1'
-      ).bind(discordId).first().catch(() => null);
+      if (!discordId && !query) {
+        return json({ ok: false, error: 'Indica un Discord ID o nombre de usuario de Discord.' }, 400);
+      }
 
-      if (!row || row.fuera) {
-        return json({ ok: false, found: false, error: 'Ese Discord ID no aparece en VANTS Creators todavía. Vincula tu Riot ID con /link en Discord.' }, 404);
+      try {
+        const snap = await fetchGuildSnapshot(env, defaultGuildId);
+        let found = null;
+        if (discordId && /^\d{15,22}$/.test(discordId)) {
+          found = (snap.members || []).find((m) => String(m.id) === discordId);
+        } else if (query) {
+          found = (snap.members || []).find(
+            (m) => normText(m.username) === query || normText(m.displayName) === query || normText(m.vantsNick) === query
+          );
+        }
+
+        if (found) {
+          return json({
+            ok: true,
+            found: true,
+            discord_id: found.id,
+            username: found.username,
+            displayName: found.displayName,
+            avatar: found.avatar,
+            role: found.role,
+            roles: found.roles,
+            joinedAt: found.joinedAt,
+            online: found.online,
+            tier_id: found.rank.tier_id,
+            division: found.rank.division,
+            tier: found.rank.tier,
+            icon: found.rank.icon,
+            region: found.rank.region,
+            visto: found.rank.visto,
+            fuente: 'ValoTracker',
+          }, 200);
+        }
+
+        // Secondary fallback directly in D1 if lookup was by numeric Discord ID
+        if (env.DB && /^\d{15,22}$/.test(discordId)) {
+          const row = await env.DB.prepare(
+            'SELECT discord_id, tier_id, division, region, fuera, visto FROM integ_valotracker WHERE discord_id = ? LIMIT 1'
+          ).bind(discordId).first().catch(() => null);
+          if (row && !row.fuera) {
+            const tid = Number(row.tier_id) || 0;
+            return json({
+              ok: true,
+              found: true,
+              discord_id: row.discord_id,
+              tier_id: tid,
+              division: row.division,
+              tier: buildTierLabel(tid, row.division),
+              icon: `assets/ranks/${tid}.png`,
+              region: row.region ? String(row.region).toUpperCase() : 'LATAM',
+              visto: row.visto,
+              fuente: 'ValoTracker',
+            }, 200);
+          }
+        }
+
+        return json({
+          ok: false,
+          found: false,
+          error: 'No se encontró ese jugador en VANTS Creators Discord. Asegúrate de estar dentro del servidor y tener tu rango con /link.',
+        }, 404);
+      } catch (err) {
+        return json({ ok: false, error: String(err?.message || err) }, 500);
       }
-      if (row.tier_id == null) {
-        return json({ ok: true, found: true, tier_id: 0, tier: 'Sin clasificar', region: row.region ? String(row.region).toUpperCase() : 'LATAM', visto: row.visto, fuente: 'ValoTracker' }, 200);
-      }
-      const tierId = Number(row.tier_id);
-      const baseDiv = DIVISION_BASE.find((d) => (d.tier === 27 ? tierId === 27 : tierId >= d.tier && tierId < d.tier + 3));
-      const tierName = row.division ? (TIER_NAMES[tierId] || baseDiv?.name) : (baseDiv?.name || TIER_NAMES[tierId]);
-      return json({
-        ok: true,
-        found: true,
-        discord_id: row.discord_id,
-        tier_id: tierId,
-        division: row.division,
-        tier: tierName,
-        icon: `assets/ranks/${tierId}.png`,
-        region: row.region ? String(row.region).toUpperCase() : 'LATAM',
-        visto: row.visto,
-        fuente: 'ValoTracker',
-      }, 200);
     }
 
+    // 3. Full Live Discord Server Members with Automatic ValoTracker Ranks
     if (url.pathname === '/api/discord/members' && request.method === 'GET') {
-      const guildId = url.searchParams.get('guildId') || env.DISCORD_GUILD_ID || '1546641331927908472';
+      const guildId = url.searchParams.get('guildId') || defaultGuildId;
       if (!/^\d{15,22}$/.test(guildId)) {
         return json({ error: 'Guild ID inválido' }, 400);
       }
-
-      // Always fetch public Widget (gives live online presence & instant invite if enabled)
-      let widget = null;
-      try {
-        const wRes = await fetch(`https://discord.com/api/guilds/${guildId}/widget.json`, {
-          cf: { cacheTtl: 30, cacheEverything: true },
-        });
-        if (wRes.ok) widget = await wRes.json();
-      } catch {}
-
-      const onlineById = new Map();
-      if (widget?.members) {
-        for (const m of widget.members) onlineById.set(String(m.id), m);
-      }
-
-      // If DISCORD_BOT_TOKEN secret is configured, fetch ALL real members (online + offline) + guild info + roles
-      if (env.DISCORD_BOT_TOKEN) {
-        const headers = {
-          Authorization: `Bot ${env.DISCORD_BOT_TOKEN}`,
-          'User-Agent': 'VANTS-TRACK (https://track.vants.cc, 1.0)',
-        };
-        try {
-          const [gRes, mRes, rRes] = await Promise.all([
-            fetch(`https://discord.com/api/v10/guilds/${guildId}?with_counts=true`, { headers }),
-            fetch(`https://discord.com/api/v10/guilds/${guildId}/members?limit=1000`, { headers }),
-            fetch(`https://discord.com/api/v10/guilds/${guildId}/roles`, { headers }),
-          ]);
-
-          if (!mRes.ok) {
-            const errTxt = await mRes.text();
-            return json({
-              source: 'widget_fallback',
-              needsToken: false,
-              botError: `Discord API HTTP ${mRes.status}: ${errTxt.slice(0, 200)}`,
-              guild: widget ? { id: guildId, name: widget.name, invite: widget.instant_invite || '', onlineCount: widget.presence_count || 0, memberCount: widget.members?.length || 0 } : null,
-              members: (widget?.members || []).map(mapWidgetMember),
-            }, 200);
-          }
-
-          const guild = gRes.ok ? await gRes.json() : null;
-          const rawMembers = await mRes.json();
-          const rawRoles = rRes.ok ? await rRes.json() : [];
-
-          const roleMap = new Map();
-          for (const r of rawRoles) roleMap.set(r.id, r);
-
-          const members = rawMembers
-            .filter((m) => m.user && !m.user.bot)
-            .map((m) => {
-              const u = m.user;
-              const live = onlineById.get(String(u.id));
-              const avatarUrl = m.avatar
-                ? `https://cdn.discordapp.com/guilds/${guildId}/users/${u.id}/avatars/${m.avatar}.png?size=128`
-                : u.avatar
-                  ? `https://cdn.discordapp.com/avatars/${u.id}/${u.avatar}.png?size=128`
-                  : `https://cdn.discordapp.com/embed/avatars/${Number(BigInt(u.id) >> 22n) % 6}.png`;
-
-              // Highest colored/named role
-              const memberRoles = (m.roles || [])
-                .map((rid) => roleMap.get(rid))
-                .filter(Boolean)
-                .sort((a, b) => (b.position || 0) - (a.position || 0));
-              const topRole = memberRoles[0];
-              const roleColor = topRole && topRole.color ? '#' + topRole.color.toString(16).padStart(6, '0') : '#5865f2';
-
-              return {
-                id: u.id,
-                username: u.username,
-                displayName: m.nick || u.global_name || u.username,
-                avatar: avatarUrl,
-                role: topRole?.name || 'Miembro',
-                roleColor,
-                joinedAt: m.joined_at || null,
-                status: live?.status || 'offline',
-                online: Boolean(live),
-                activity: live?.game?.name || '',
-              };
-            })
-            .sort((a, b) => (b.online - a.online) || a.displayName.localeCompare(b.displayName, 'es'));
-
-          const guildIcon = guild?.icon
-            ? `https://cdn.discordapp.com/icons/${guildId}/${guild.icon}.png?size=128`
-            : null;
-          const guildBanner = guild?.banner
-            ? `https://cdn.discordapp.com/banners/${guildId}/${guild.banner}.png?size=512`
-            : null;
-
-          return json({
-            source: 'bot_api',
-            needsToken: false,
-            guild: {
-              id: guildId,
-              name: guild?.name || widget?.name || 'VANTS Discord',
-              description: guild?.description || '',
-              icon: guildIcon,
-              banner: guildBanner,
-              invite: widget?.instant_invite || '',
-              memberCount: members.length,
-              approximateMembers: guild?.approximate_member_count || members.length,
-              onlineCount: guild?.approximate_presence_count || widget?.presence_count || members.filter((x) => x.online).length,
-            },
-            members,
-          }, 200);
-        } catch (err) {
-          return json({
-            source: 'widget_fallback',
-            needsToken: false,
-            botError: String(err?.message || err),
-            guild: widget ? { id: guildId, name: widget.name, invite: widget.instant_invite || '', onlineCount: widget.presence_count || 0, memberCount: widget.members?.length || 0 } : null,
-            members: (widget?.members || []).map(mapWidgetMember),
-          }, 200);
-        }
-      }
-
-      // Fallback without bot token: live Widget members (online only)
-      return json({
-        source: 'widget_only',
-        needsToken: true,
-        guild: widget
-          ? {
-              id: guildId,
-              name: widget.name,
-              description: '',
-              icon: null,
-              banner: null,
-              invite: widget.instant_invite || '',
-              memberCount: widget.members?.length || 0,
-              onlineCount: widget.presence_count || 0,
-            }
-          : null,
-        members: (widget?.members || []).map(mapWidgetMember),
-      }, 200);
+      const snap = await fetchGuildSnapshot(env, guildId);
+      return json(snap, 200);
     }
 
     // Serve static web assets for all other routes
@@ -302,10 +462,21 @@ function mapWidgetMember(m) {
     avatar: m.avatar_url,
     role: 'En línea · Discord',
     roleColor: '#5865f2',
+    roles: [],
     joinedAt: null,
     status: m.status || 'online',
     online: true,
     activity: m.game?.name || '',
+    rank: {
+      tier_id: 0,
+      division: null,
+      tier: 'Sin clasificar',
+      color: '#8b93a7',
+      icon: 'assets/ranks/0.png',
+      region: 'LATAM',
+      visto: null,
+      fuente: 'Discord',
+    },
   };
 }
 
