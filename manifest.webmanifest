@@ -1,0 +1,21 @@
+{
+  "name": "VANTS PC Launcher",
+  "short_name": "VANTS",
+  "description": "Launcher competitivo VANTS PC con biblioteca de juegos, parches, Clipper, Dashboard y comunidad en tiempo real.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#060608",
+  "theme_color": "#ff1f3d",
+  "icons": [
+    {
+      "src": "assets/4cea5.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/4cea5.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

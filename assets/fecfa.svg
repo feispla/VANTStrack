@@ -1,0 +1,12 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="38.2033" height="38.2033" viewBox="0 0 38.2033 38.2033" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Online / Normal">
+<g id="Status">
+<ellipse cx="19.1017" cy="19.1017" rx="11.7143" ry="11.7143" fill="#3BA55C"/>
+<mask id="stroke0_0_1041" maskUnits="userSpaceOnUse" x="-0.612613" y="-0.612613" width="39" height="39" fill="black">
+<rect fill="white" x="-0.612613" y="-0.612613" width="39" height="39"/>
+<path d="M30.816 19.1017C30.816 25.5713 25.5713 30.816 19.1017 30.816C12.6321 30.816 7.38739 25.5713 7.38739 19.1017C7.38739 12.6321 12.6321 7.38739 19.1017 7.38739C25.5713 7.38739 30.816 12.6321 30.816 19.1017Z"/>
+</mask>
+<ellipse cx="19.1017" cy="19.1017" rx="11.7143" ry="11.7143" stroke-width="14.7748" stroke="#27282B" mask="url(#stroke0_0_1041)"/>
+</g>
+</g>
+</svg>
