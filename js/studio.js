@@ -23,6 +23,11 @@
     camera: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>',
     discord: '<svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg>',
     logout: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>',
+    youtube: '<svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M23.5 6.2a3.01 3.01 0 0 0-2.12-2.13C19.5 3.55 12 3.55 12 3.55s-7.5 0-9.38.52A3.01 3.01 0 0 0 .5 6.2 31.4 31.4 0 0 0 0 12a31.4 31.4 0 0 0 .5 5.8 3.01 3.01 0 0 0 2.12 2.13c1.88.52 9.38.52 9.38.52s7.5 0 9.38-.52a3.01 3.01 0 0 0 2.12-2.13A31.4 31.4 0 0 0 24 12a31.4 31.4 0 0 0-.5-5.8ZM9.6 15.6V8.4l6.27 3.6-6.27 3.6Z"/></svg>',
+    eye: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.8-7 10-7 10 7 10 7-3.8 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>',
+    thumb: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10v12M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/></svg>',
+    ext: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>',
+    refresh: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>',
   };
 
   const AVATAR_PRESETS = [
@@ -148,6 +153,19 @@
     photoDraft: null,
     rankDraft: null,
     discordDraft: null,
+    yt: {
+      loading: false,
+      loaded: false,
+      error: null,
+      query: '@feispla',
+      filter: 'all', // 'all' | 'videos' | 'shorts'
+      sort: 'recent', // 'recent' | 'views'
+      titleFilter: '',
+      channel: null,
+      videos: [],
+      communityChannels: [{ handle: '@feispla', label: 'FEIS VI · Oficial', official: true }],
+      fetchedAt: null,
+    },
     discordServer: {
       name: 'VANTS Creators',
       tag: 'Servidor oficial',
@@ -864,6 +882,7 @@
     games: '#juegos',
     tracker: '#tracker',
     profile: '#perfil/temporada-4',
+    youtube: '#youtube',
     community: '#comunidad',
   };
 
@@ -881,6 +900,7 @@
     const h = (window.location.hash || '').toLowerCase();
     if (h === '#juegos') state.page = 'games';
     else if (h === '#tracker') state.page = 'tracker';
+    else if (h === '#youtube') state.page = 'youtube';
     else if (h === '#comunidad') state.page = 'community';
     else if (h === '#perfil/cuentas') { state.page = 'profile'; state.profileSeason = 'cuentas'; }
     else if (h === '#perfil/historial') { state.page = 'profile'; state.profileSeason = 'overall'; }
@@ -890,7 +910,60 @@
     else if (h === '#perfil/clips' || h === '#clips') { state.page = 'profile'; state.profileSeason = 'clips'; }
     else if (h === '#perfil' || h === '#perfil/temporada-4') { state.page = 'profile'; state.profileSeason = 's4'; }
     else syncHash();
+    if (state.page === 'youtube' && !state.yt.loaded && !state.yt.loading) loadYouTubeChannel(state.yt.query);
     if (shouldRender) render();
+  }
+
+  function fmtCompact(n) {
+    const v = Number(n) || 0;
+    if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
+    if (v >= 10_000) return `${(v / 1_000).toFixed(1).replace(/\.0$/, '')}K`;
+    return new Intl.NumberFormat('es-ES').format(v);
+  }
+
+  function fmtRelDate(iso) {
+    if (!iso) return '—';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '—';
+    const diffSec = Math.max(0, Math.floor((Date.now() - d.getTime()) / 1000));
+    if (diffSec < 3600) return `hace ${Math.max(1, Math.floor(diffSec / 60))} min`;
+    if (diffSec < 86400) return `hace ${Math.floor(diffSec / 3600)} h`;
+    const days = Math.floor(diffSec / 86400);
+    if (days < 30) return `hace ${days} día${days === 1 ? '' : 's'}`;
+    const months = Math.floor(days / 30);
+    if (months < 12) return `hace ${months} mes${months === 1 ? '' : 'es'}`;
+    const years = Math.floor(months / 12);
+    return `hace ${years} año${years === 1 ? '' : 's'}`;
+  }
+
+  async function loadYouTubeChannel(handleOrQuery = '@feispla', fresh = false) {
+    const q = String(handleOrQuery || '@feispla').trim() || '@feispla';
+    state.yt.loading = true;
+    state.yt.error = null;
+    state.yt.query = q;
+    if (state.page === 'youtube') render();
+    try {
+      const params = new URLSearchParams({ handle: q });
+      if (fresh) params.set('fresh', '1');
+      const r = await fetch(`/api/youtube/channel?${params.toString()}`);
+      const d = await r.json().catch(() => ({}));
+      if (Array.isArray(d.communityChannels) && d.communityChannels.length) {
+        state.yt.communityChannels = d.communityChannels;
+      }
+      if (!r.ok || !d.ok) {
+        throw new Error(d.error || 'No se pudo cargar el canal de YouTube.');
+      }
+      state.yt.channel = d.channel || null;
+      state.yt.videos = Array.isArray(d.videos) ? d.videos : [];
+      state.yt.fetchedAt = d.fetchedAt || null;
+      state.yt.loaded = true;
+      state.yt.error = null;
+    } catch (err) {
+      state.yt.error = String(err?.message || err);
+    } finally {
+      state.yt.loading = false;
+      if (state.page === 'youtube') render();
+    }
   }
 
   window.addEventListener('hashchange', () => applyHashRoute(true));
@@ -1002,6 +1075,7 @@
       ['games', 'Juegos'],
       ['tracker', 'Tracker'],
       ['profile', 'Perfil'],
+      ['youtube', 'YouTube'],
       ['community', 'Comunidad'],
     ];
     const showStrip = state.page === 'games' || state.page === 'tracker';
@@ -2858,6 +2932,36 @@
           </div>
         </div>`;
       }
+    } else if (state.modal.type === 'yt-play') {
+      const v = state.yt.videos.find((x) => x.id === state.modal.id);
+      if (v) {
+        html = `
+        <div class="modal-bg js-close-modal">
+          <div class="modal-box yt-modal-box">
+            <div class="yt-modal-head">
+              <div>
+                <span class="yt-badge ${v.isShort ? 'short' : ''}">${v.isShort ? 'SHORT' : 'VIDEO'}</span>
+                <h3>${esc(v.title)}</h3>
+              </div>
+              <button type="button" class="btn btn-outline btn-sm js-close-modal">Cerrar</button>
+            </div>
+            <div class="yt-player-frame">
+              <iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(v.id)}?autoplay=1&rel=0" title="${esc(v.title)}" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
+            </div>
+            <div class="yt-modal-stats">
+              <span>${SVG.eye} <b>${fmtCompact(v.views)}</b> vistas</span>
+              <span>${SVG.thumb} <b>${fmtCompact(v.likes)}</b> me gusta</span>
+              <span><b>${fmtCompact(v.comments)}</b> comentarios</span>
+              <span>Publicado ${esc(fmtRelDate(v.publishedAt))}</span>
+            </div>
+            ${v.description ? `<p class="yt-modal-desc">${esc(v.description)}</p>` : ''}
+            <div class="modal-foot">
+              <a class="btn btn-outline" href="${esc(v.url)}" target="_blank" rel="noopener noreferrer">${SVG.ext} Abrir en YouTube</a>
+              <button type="button" class="btn btn-red js-close-modal">Cerrar</button>
+            </div>
+          </div>
+        </div>`;
+      }
     }
 
     root.innerHTML = html;
@@ -3054,12 +3158,159 @@
     });
   }
 
+  // ---------- YouTube Hub (#youtube — Real YouTube Data API v3) ----------
+  function renderYouTubePage() {
+    const yt = state.yt;
+    const ch = yt.channel;
+    const allVideos = yt.videos || [];
+    const longs = allVideos.filter((v) => !v.isShort);
+    const shorts = allVideos.filter((v) => v.isShort);
+    const titleQ = String(yt.titleFilter || '').trim().toLowerCase();
+
+    let visible = yt.filter === 'videos' ? longs : yt.filter === 'shorts' ? shorts : allVideos;
+    if (titleQ) {
+      visible = visible.filter((v) => `${v.title} ${v.description}`.toLowerCase().includes(titleQ));
+    }
+    if (yt.sort === 'views') {
+      visible = [...visible].sort((a, b) => (b.views || 0) - (a.views || 0));
+    }
+
+    const activeHandle = (ch?.handle || yt.query || '@feispla').toLowerCase();
+    const lastVideoDate = allVideos[0]?.publishedAt ? fmtRelDate(allVideos[0].publishedAt) : '—';
+    const userYtLinked = Boolean(state.user.discordId && state.accountsByDiscordId[state.user.discordId]?.youtube);
+
+    return `
+    <main class="wrap yt-page">
+      <section class="yt-topbar">
+        <div class="yt-topbar-copy">
+          <span class="yt-eyebrow">${SVG.youtube} YOUTUBE DATA API v3 · EN VIVO</span>
+          <h1>Centro de YouTube</h1>
+          <p>Estadísticas reales de canal, últimos videos y Shorts de la comunidad VANTS actualizados directo desde YouTube.</p>
+        </div>
+        <form id="yt-search-form" class="yt-lookup-form">
+          <div class="yt-input-wrap">
+            ${SVG.search}
+            <input id="yt-channel-input" type="text" value="${esc(yt.query || '@feispla')}" placeholder="Buscar canal (@handle, nombre o URL de YouTube)" autocomplete="off">
+          </div>
+          <button type="submit" class="btn btn-red btn-sm" ${yt.loading ? 'disabled' : ''}>${yt.loading ? 'Cargando...' : 'Cargar canal'}</button>
+          <button type="button" class="btn btn-outline btn-sm js-yt-refresh" title="Actualizar datos desde YouTube" ${yt.loading ? 'disabled' : ''}>${SVG.refresh}</button>
+        </form>
+      </section>
+
+      <div class="yt-channel-pills">
+        ${(yt.communityChannels || []).map((c) => {
+          const isAct = c.handle.toLowerCase() === activeHandle;
+          return `<button type="button" class="yt-ch-pill ${isAct ? 'active' : ''}" data-yt-channel="${esc(c.handle)}">
+            ${SVG.youtube} <span>${esc(c.label)}</span>
+          </button>`;
+        }).join('')}
+        ${!userYtLinked ? `<button type="button" class="yt-ch-pill add js-go-link-yt">+ Vincular mi canal de YouTube</button>` : ''}
+      </div>
+
+      ${yt.error ? `
+        <div class="yt-alert">
+          <b>No se pudo cargar el canal</b>
+          <p>${esc(yt.error)}</p>
+        </div>` : ''}
+
+      ${yt.loading && !ch ? `
+        <div class="yt-loading-card">
+          <div class="yt-spinner"></div>
+          <span>Consultando YouTube Data API v3...</span>
+        </div>` : ''}
+
+      ${ch ? `
+        <section class="yt-hero-card">
+          ${ch.banner ? `<div class="yt-hero-banner" style="background-image:url('${esc(ch.banner)}')"></div>` : '<div class="yt-hero-banner fallback"></div>'}
+          <div class="yt-hero-body">
+            <div class="yt-hero-id">
+              <img class="yt-hero-avatar" src="${esc(ch.avatar)}" alt="${esc(ch.title)}">
+              <div class="yt-hero-meta">
+                <div class="yt-hero-title-row">
+                  <h2>${esc(ch.title)}</h2>
+                  <span class="yt-handle-chip">${esc(ch.handle)}</span>
+                  ${ch.country ? `<span class="yt-country-chip">${esc(ch.country)}</span>` : ''}
+                </div>
+                ${ch.description ? `<p class="yt-hero-desc">${esc(ch.description)}</p>` : ''}
+              </div>
+            </div>
+            <div class="yt-hero-actions">
+              <a class="btn btn-red btn-sm" href="${esc(ch.url)}?sub_confirmation=1" target="_blank" rel="noopener noreferrer">${SVG.youtube} Suscribirse</a>
+              <a class="btn btn-outline btn-sm" href="${esc(ch.url)}" target="_blank" rel="noopener noreferrer">${SVG.ext} Abrir canal</a>
+            </div>
+          </div>
+          <div class="yt-kpi-grid">
+            <div class="yt-kpi">
+              <small>Suscriptores</small>
+              <strong>${ch.hiddenSubscribers ? 'Ocultos' : fmtCompact(ch.subscribers)}</strong>
+            </div>
+            <div class="yt-kpi">
+              <small>Vistas totales</small>
+              <strong>${fmtCompact(ch.views)}</strong>
+            </div>
+            <div class="yt-kpi">
+              <small>Videos publicados</small>
+              <strong>${fmtCompact(ch.videoCount)}</strong>
+            </div>
+            <div class="yt-kpi">
+              <small>Última publicación</small>
+              <strong>${esc(lastVideoDate)}</strong>
+            </div>
+          </div>
+        </section>
+
+        <section class="yt-controls">
+          <div class="yt-tabs">
+            <button type="button" class="yt-tab ${yt.filter === 'all' ? 'active' : ''}" data-yt-filter="all">Todos <span>${allVideos.length}</span></button>
+            <button type="button" class="yt-tab ${yt.filter === 'videos' ? 'active' : ''}" data-yt-filter="videos">Videos <span>${longs.length}</span></button>
+            <button type="button" class="yt-tab ${yt.filter === 'shorts' ? 'active' : ''}" data-yt-filter="shorts">Shorts <span>${shorts.length}</span></button>
+          </div>
+          <div class="yt-controls-right">
+            <input id="yt-title-filter" class="yt-filter-input" type="search" value="${esc(yt.titleFilter || '')}" placeholder="Filtrar por título...">
+            <div class="yt-sort-group">
+              <button type="button" class="yt-sort-btn ${yt.sort === 'recent' ? 'active' : ''}" data-yt-sort="recent">Recientes</button>
+              <button type="button" class="yt-sort-btn ${yt.sort === 'views' ? 'active' : ''}" data-yt-sort="views">Más vistos</button>
+            </div>
+          </div>
+        </section>
+
+        ${visible.length ? `
+          <section class="yt-grid">
+            ${visible.map((v) => `
+              <article class="yt-card" data-yt-play="${esc(v.id)}" role="button" tabindex="0">
+                <div class="yt-thumb-wrap">
+                  <img src="${esc(v.thumb)}" alt="${esc(v.title)}" loading="lazy">
+                  <span class="yt-badge ${v.isShort ? 'short' : ''}">${v.isShort ? 'SHORT' : 'VIDEO'}</span>
+                  ${v.duration ? `<span class="yt-duration">${esc(v.duration)}</span>` : ''}
+                  <div class="yt-play-overlay">${SVG.play}</div>
+                </div>
+                <div class="yt-card-body">
+                  <h3>${esc(v.title)}</h3>
+                  <div class="yt-card-meta">
+                    <span>${SVG.eye} ${fmtCompact(v.views)}</span>
+                    <span>${SVG.thumb} ${fmtCompact(v.likes)}</span>
+                    <span>${esc(fmtRelDate(v.publishedAt))}</span>
+                  </div>
+                </div>
+              </article>
+            `).join('')}
+          </section>
+        ` : `
+          <div class="yt-empty">
+            <p>No hay videos que coincidan con el filtro actual.</p>
+          </div>`}
+      ` : ''}
+    </main>
+    ${renderFooter()}`;
+  }
+
   // ---------- Main Render ----------
   function render() {
     const body =
       state.page === 'games' ? renderGamesPage() :
       state.page === 'tracker' ? renderTrackerPage() :
       state.page === 'profile' ? renderProfilePage() :
+      state.page === 'youtube' ? renderYouTubePage() :
       state.page === 'integrations' ? renderIntegrationsPage() :
       state.page === 'dashboard' ? renderDashboardPage() :
       renderCommunityPage();
@@ -3073,6 +3324,19 @@
       state.intQuery = e.target.value;
       render();
       const inp = $('#int-search'); if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+    });
+
+    $('#yt-search-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const q = $('#yt-channel-input')?.value.trim();
+      if (!q) return;
+      loadYouTubeChannel(q);
+    });
+
+    $('#yt-title-filter')?.addEventListener('input', (e) => {
+      state.yt.titleFilter = e.target.value;
+      render();
+      const inp = $('#yt-title-filter'); if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
     });
 
     $('#tracker-search')?.addEventListener('submit', (e) => {
@@ -3314,7 +3578,41 @@
     }
 
     const pg = t.closest('[data-page]');
-    if (pg) { state.page = pg.dataset.page; syncHash(); window.scrollTo(0, 0); render(); return; }
+    if (pg) {
+      state.page = pg.dataset.page;
+      syncHash();
+      window.scrollTo(0, 0);
+      if (state.page === 'youtube' && !state.yt.loaded && !state.yt.loading) {
+        loadYouTubeChannel(state.yt.query);
+      } else {
+        render();
+      }
+      return;
+    }
+
+    const ytCh = t.closest('[data-yt-channel]');
+    if (ytCh) { loadYouTubeChannel(ytCh.dataset.ytChannel); return; }
+
+    const ytF = t.closest('[data-yt-filter]');
+    if (ytF) { state.yt.filter = ytF.dataset.ytFilter; render(); return; }
+
+    const ytS = t.closest('[data-yt-sort]');
+    if (ytS) { state.yt.sort = ytS.dataset.ytSort; render(); return; }
+
+    const ytPlay = t.closest('[data-yt-play]');
+    if (ytPlay) { state.modal = { type: 'yt-play', id: ytPlay.dataset.ytPlay }; renderModals(); return; }
+
+    if (t.closest('.js-yt-refresh')) { loadYouTubeChannel(state.yt.query, true); return; }
+
+    if (t.closest('.js-go-link-yt')) {
+      state.page = 'profile';
+      state.profileSeason = 'cuentas';
+      state.viewedPlayer = null;
+      syncHash();
+      window.scrollTo(0, 0);
+      render();
+      return;
+    }
 
     const og = t.closest('[data-open-game]');
     if (og) { state.selectedGameId = og.dataset.openGame; state.page = 'tracker'; syncHash(); window.scrollTo(0, 0); render(); return; }

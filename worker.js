@@ -785,6 +785,11 @@ export default {
       return json(snap, 200);
     }
 
+    // 4. Live YouTube Data API v3 Channel & Videos Hub (key stays strictly server-side in env.YOUTUBE_API_KEY)
+    if (url.pathname === '/api/youtube/channel' && request.method === 'GET') {
+      return handleYouTubeChannel(env, url);
+    }
+
     // Serve static web assets for all other routes
     return env.ASSETS.fetch(request);
   },
@@ -1428,5 +1433,203 @@ async function handleNativeLinker(request, env, url, provider, action) {
     });
   } catch (e) {
     return Response.redirect(`${url.origin}/?link_err=${encodeURIComponent(provider + '_error')}#perfil/cuentas`, 302);
+  }
+}
+
+
+// ---------- Live YouTube Data API v3 Hub (Server-Side Proxy + Edge Cache) ----------
+const YT_CACHE = new Map();
+const YT_CACHE_TTL_MS = 5 * 60_000;
+const YT_DEFAULT_HANDLE = 'feispla';
+
+function parseIsoDuration(iso) {
+  const m = String(iso || '').match(/^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/i);
+  if (!m) return { sec: 0, label: '' };
+  const h = Number(m[1] || 0);
+  const min = Number(m[2] || 0);
+  const s = Number(m[3] || 0);
+  const sec = h * 3600 + min * 60 + s;
+  const pad = (n) => String(n).padStart(2, '0');
+  const label = h > 0 ? `${h}:${pad(min)}:${pad(s)}` : `${min}:${pad(s)}`;
+  return { sec, label };
+}
+
+function normalizeYouTubeQuery(raw) {
+  let clean = String(raw || '').trim();
+  if (!clean) return { type: 'handle', value: YT_DEFAULT_HANDLE };
+  // Accept full YouTube URLs like https://www.youtube.com/@feispla or /channel/UC...
+  if (/^https?:\/\//i.test(clean)) {
+    try {
+      const u = new URL(clean);
+      const parts = u.pathname.split('/').filter(Boolean);
+      const chIdx = parts.indexOf('channel');
+      if (chIdx >= 0 && parts[chIdx + 1]) clean = parts[chIdx + 1];
+      else if (parts[0] && parts[0].startsWith('@')) clean = parts[0];
+      else if (parts[0]) clean = parts[0];
+    } catch {}
+  }
+  if (/^UC[\w-]{20,30}$/.test(clean)) return { type: 'id', value: clean };
+  const handle = clean.replace(/^@+/, '').trim();
+  if (/^[a-zA-Z0-9._-]{2,40}$/.test(handle)) return { type: 'handle', value: handle };
+  return { type: 'search', value: clean.slice(0, 80) };
+}
+
+async function loadCommunityYouTubeChannels(env) {
+  const list = [{ handle: '@feispla', label: 'FEIS VI · Oficial', official: true }];
+  const seen = new Set(['feispla']);
+  if (!env.DB) return list;
+  try {
+    await ensureSocialTable(env.DB);
+    const [r1, r2] = await Promise.all([
+      env.DB.prepare("SELECT handle FROM track_social_links WHERE platform = 'youtube' ORDER BY updated_at DESC LIMIT 12").all().catch(() => ({ results: [] })),
+      env.DB.prepare("SELECT handle FROM vants_links WHERE platform = 'youtube' LIMIT 12").all().catch(() => ({ results: [] })),
+    ]);
+    for (const row of [...(r1.results || []), ...(r2.results || [])]) {
+      const raw = String(row.handle || '').trim();
+      const norm = raw.replace(/^@+/, '').toLowerCase();
+      if (!norm || seen.has(norm)) continue;
+      seen.add(norm);
+      list.push({ handle: raw.startsWith('@') ? raw : `@${raw}`, label: raw.startsWith('@') ? raw : `@${raw}`, official: false });
+    }
+  } catch {}
+  return list;
+}
+
+async function handleYouTubeChannel(env, url) {
+  const apiKey = env.YOUTUBE_API_KEY || '';
+  if (!apiKey) {
+    return json({ ok: false, error: 'YOUTUBE_API_KEY no configurada en el servidor.' }, 503);
+  }
+  const rawInput = url.searchParams.get('id') || url.searchParams.get('handle') || url.searchParams.get('q') || YT_DEFAULT_HANDLE;
+  const query = normalizeYouTubeQuery(rawInput);
+  const cacheKey = `${query.type}:${query.value.toLowerCase()}`;
+  const force = url.searchParams.get('fresh') === '1';
+
+  const cached = !force ? YT_CACHE.get(cacheKey) : null;
+  if (cached && (Date.now() - cached.at) < YT_CACHE_TTL_MS) {
+    return new Response(JSON.stringify(cached.payload), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=180' },
+    });
+  }
+
+  try {
+    const YT_BASE = 'https://www.googleapis.com/youtube/v3';
+    let chItem = null;
+
+    if (query.type === 'id') {
+      const r = await fetch(`${YT_BASE}/channels?part=snippet,statistics,contentDetails,brandingSettings&id=${encodeURIComponent(query.value)}&key=${encodeURIComponent(apiKey)}`);
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d?.error?.message || `youtube_${r.status}`);
+      chItem = d.items?.[0] || null;
+    } else if (query.type === 'handle') {
+      const r = await fetch(`${YT_BASE}/channels?part=snippet,statistics,contentDetails,brandingSettings&forHandle=${encodeURIComponent(query.value)}&key=${encodeURIComponent(apiKey)}`);
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d?.error?.message || `youtube_${r.status}`);
+      chItem = d.items?.[0] || null;
+    }
+
+    // Fallback to channel search if handle wasn't an exact match
+    if (!chItem) {
+      const sRes = await fetch(`${YT_BASE}/search?part=snippet&type=channel&maxResults=1&q=${encodeURIComponent(query.value)}&key=${encodeURIComponent(apiKey)}`);
+      const sData = await sRes.json().catch(() => ({}));
+      if (!sRes.ok) throw new Error(sData?.error?.message || `youtube_search_${sRes.status}`);
+      const foundId = sData.items?.[0]?.id?.channelId || sData.items?.[0]?.snippet?.channelId;
+      if (foundId) {
+        const cRes = await fetch(`${YT_BASE}/channels?part=snippet,statistics,contentDetails,brandingSettings&id=${encodeURIComponent(foundId)}&key=${encodeURIComponent(apiKey)}`);
+        const cData = await cRes.json().catch(() => ({}));
+        if (cRes.ok) chItem = cData.items?.[0] || null;
+      }
+    }
+
+    const communityChannels = await loadCommunityYouTubeChannels(env);
+
+    if (!chItem) {
+      return json({
+        ok: false,
+        error: `No se encontró el canal "${rawInput}" en YouTube.`,
+        communityChannels,
+      }, 404);
+    }
+
+    const sn = chItem.snippet || {};
+    const st = chItem.statistics || {};
+    const uploadsId = chItem.contentDetails?.relatedPlaylists?.uploads || '';
+    const bannerRaw = chItem.brandingSettings?.image?.bannerExternalUrl || '';
+    const channel = {
+      id: chItem.id,
+      title: sn.title || query.value,
+      handle: sn.customUrl || `@${query.value}`,
+      description: sn.description || '',
+      country: sn.country || '',
+      publishedAt: sn.publishedAt || null,
+      avatar: sn.thumbnails?.high?.url || sn.thumbnails?.medium?.url || sn.thumbnails?.default?.url || '',
+      banner: bannerRaw ? `${bannerRaw}=w1707-fcrop64=1,00005a57ffffa5a8-k-c0xffffffff-no-nd-rj` : '',
+      url: sn.customUrl ? `https://www.youtube.com/${sn.customUrl}` : `https://www.youtube.com/channel/${chItem.id}`,
+      subscribers: Number(st.subscriberCount || 0),
+      hiddenSubscribers: Boolean(st.hiddenSubscriberCount),
+      views: Number(st.viewCount || 0),
+      videoCount: Number(st.videoCount || 0),
+    };
+
+    let videos = [];
+    if (uploadsId) {
+      const pRes = await fetch(`${YT_BASE}/playlistItems?part=snippet,contentDetails&playlistId=${encodeURIComponent(uploadsId)}&maxResults=18&key=${encodeURIComponent(apiKey)}`);
+      const pData = await pRes.json().catch(() => ({}));
+      const items = Array.isArray(pData.items) ? pData.items : [];
+      const ids = items.map((it) => it.contentDetails?.videoId || it.snippet?.resourceId?.videoId).filter(Boolean);
+
+      const detailsById = new Map();
+      if (ids.length) {
+        const vRes = await fetch(`${YT_BASE}/videos?part=statistics,contentDetails,snippet&id=${encodeURIComponent(ids.join(','))}&key=${encodeURIComponent(apiKey)}`);
+        const vData = await vRes.json().catch(() => ({}));
+        for (const v of (vData.items || [])) detailsById.set(v.id, v);
+      }
+
+      videos = items.map((it) => {
+        const vid = it.contentDetails?.videoId || it.snippet?.resourceId?.videoId;
+        if (!vid) return null;
+        const det = detailsById.get(vid);
+        const vsn = det?.snippet || it.snippet || {};
+        const vst = det?.statistics || {};
+        const dur = parseIsoDuration(det?.contentDetails?.duration);
+        const title = vsn.title || 'Sin título';
+        const desc = vsn.description || '';
+        const isShort = (dur.sec > 0 && dur.sec <= 62) || /#shorts?\b/i.test(`${title} ${desc}`);
+        const thumbs = vsn.thumbnails || it.snippet?.thumbnails || {};
+        return {
+          id: vid,
+          title,
+          description: desc.slice(0, 600),
+          publishedAt: it.contentDetails?.videoPublishedAt || vsn.publishedAt || null,
+          thumb: thumbs.maxres?.url || thumbs.standard?.url || thumbs.high?.url || thumbs.medium?.url || `https://i.ytimg.com/vi/${vid}/hqdefault.jpg`,
+          duration: dur.label,
+          durationSec: dur.sec,
+          isShort,
+          views: Number(vst.viewCount || 0),
+          likes: Number(vst.likeCount || 0),
+          comments: Number(vst.commentCount || 0),
+          url: isShort ? `https://www.youtube.com/shorts/${vid}` : `https://www.youtube.com/watch?v=${vid}`,
+        };
+      }).filter(Boolean);
+    }
+
+    const payload = {
+      ok: true,
+      fetchedAt: new Date().toISOString(),
+      channel,
+      videos,
+      communityChannels,
+    };
+
+    if (YT_CACHE.size > 60) YT_CACHE.clear();
+    YT_CACHE.set(cacheKey, { at: Date.now(), payload });
+
+    return new Response(JSON.stringify(payload), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=180' },
+    });
+  } catch (err) {
+    return json({ ok: false, error: String(err?.message || err) }, 502);
   }
 }
