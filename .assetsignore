@@ -9,6 +9,12 @@
 /functions
 node_modules
 .git
+.gemini
+.rsc
+.rsc.json
+GEMINI.md
+01-TOOLS
+02-DOCS
 .DS_Store
 .npmrc
 .gitignore

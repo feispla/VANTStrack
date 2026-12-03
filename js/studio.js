@@ -33,6 +33,53 @@
   ];
   const AVATAR_COLORS = ['#ef233c', '#2dd4bf', '#7c3aed', '#3b82f6', '#f5a623'];
 
+  // Official VALORANT Competitive Ranks (valorant-api.com es-MX, 26 official tiers + local HD PNG emblems)
+  const VALORANT_RANKS = [
+    { tier: 0,  name: 'Sin clasificar', division: 'SIN CLASIFICAR', color: '#646b7d', icon: 'assets/ranks/0.png' },
+    { tier: 3,  name: 'Hierro 1',       division: 'HIERRO',         color: '#868986', icon: 'assets/ranks/3.png' },
+    { tier: 4,  name: 'Hierro 2',       division: 'HIERRO',         color: '#868986', icon: 'assets/ranks/4.png' },
+    { tier: 5,  name: 'Hierro 3',       division: 'HIERRO',         color: '#868986', icon: 'assets/ranks/5.png' },
+    { tier: 6,  name: 'Bronce 1',       division: 'BRONCE',         color: '#a5855d', icon: 'assets/ranks/6.png' },
+    { tier: 7,  name: 'Bronce 2',       division: 'BRONCE',         color: '#a5855d', icon: 'assets/ranks/7.png' },
+    { tier: 8,  name: 'Bronce 3',       division: 'BRONCE',         color: '#a5855d', icon: 'assets/ranks/8.png' },
+    { tier: 9,  name: 'Plata 1',        division: 'PLATA',          color: '#bbc2c2', icon: 'assets/ranks/9.png' },
+    { tier: 10, name: 'Plata 2',        division: 'PLATA',          color: '#bbc2c2', icon: 'assets/ranks/10.png' },
+    { tier: 11, name: 'Plata 3',        division: 'PLATA',          color: '#bbc2c2', icon: 'assets/ranks/11.png' },
+    { tier: 12, name: 'Oro 1',          division: 'ORO',            color: '#eccf56', icon: 'assets/ranks/12.png' },
+    { tier: 13, name: 'Oro 2',          division: 'ORO',            color: '#eccf56', icon: 'assets/ranks/13.png' },
+    { tier: 14, name: 'Oro 3',          division: 'ORO',            color: '#eccf56', icon: 'assets/ranks/14.png' },
+    { tier: 15, name: 'Platino 1',      division: 'PLATINO',        color: '#59a9b6', icon: 'assets/ranks/15.png' },
+    { tier: 16, name: 'Platino 2',      division: 'PLATINO',        color: '#59a9b6', icon: 'assets/ranks/16.png' },
+    { tier: 17, name: 'Platino 3',      division: 'PLATINO',        color: '#59a9b6', icon: 'assets/ranks/17.png' },
+    { tier: 18, name: 'Diamante 1',     division: 'DIAMANTE',       color: '#b489c4', icon: 'assets/ranks/18.png' },
+    { tier: 19, name: 'Diamante 2',     division: 'DIAMANTE',       color: '#b489c4', icon: 'assets/ranks/19.png' },
+    { tier: 20, name: 'Diamante 3',     division: 'DIAMANTE',       color: '#b489c4', icon: 'assets/ranks/20.png' },
+    { tier: 21, name: 'Ascendente 1',   division: 'ASCENDENTE',     color: '#6ae2af', icon: 'assets/ranks/21.png' },
+    { tier: 22, name: 'Ascendente 2',   division: 'ASCENDENTE',     color: '#6ae2af', icon: 'assets/ranks/22.png' },
+    { tier: 23, name: 'Ascendente 3',   division: 'ASCENDENTE',     color: '#6ae2af', icon: 'assets/ranks/23.png' },
+    { tier: 24, name: 'Inmortal 1',     division: 'INMORTAL',       color: '#bb3d65', icon: 'assets/ranks/24.png' },
+    { tier: 25, name: 'Inmortal 2',     division: 'INMORTAL',       color: '#bb3d65', icon: 'assets/ranks/25.png' },
+    { tier: 26, name: 'Inmortal 3',     division: 'INMORTAL',       color: '#bb3d65', icon: 'assets/ranks/26.png' },
+    { tier: 27, name: 'Radiante',       division: 'RADIANTE',       color: '#ffffaa', icon: 'assets/ranks/27.png' },
+  ];
+
+  function getRankMeta(tier, rankStr) {
+    if (tier !== undefined && tier !== null) {
+      const byTier = VALORANT_RANKS.find((r) => r.tier === Number(tier));
+      if (byTier) return byTier;
+    }
+    const low = String(rankStr || '').toLowerCase();
+    const byName = VALORANT_RANKS.find((r) => r.tier > 0 && low.includes(r.name.toLowerCase()));
+    return byName || VALORANT_RANKS[0];
+  }
+
+  function formatRankLabel(tier, rr) {
+    const meta = getRankMeta(tier);
+    if (meta.tier === 0) return 'Sin clasificar';
+    const n = Number(rr);
+    return Number.isFinite(n) && n > 0 ? `${meta.name} · ${n} RR` : meta.name;
+  }
+
   // Official 8 vertical HD (600x800 / 600x900) game posters
   const POSTER_ART = {
     g_lol: { art: 'assets/poster-lol.jpg?v=hd', tint: 'none' },
@@ -82,9 +129,10 @@
     staticMode: false,
     modal: null,
     photoDraft: null,
+    rankDraft: null,
     token: localStorage.getItem('vants.token') || '',
     user: {
-      handle: 'Jugador', tag: '#VANTS', rank: 'Sin clasificar', peakRank: 'Sin registro',
+      handle: 'Jugador', tag: '#VANTS', rank: 'Sin clasificar', rankTier: 0, rankRr: 0, peakRank: 'Sin registro',
       team: 'Sin equipo', region: 'Sin definir', mainRole: 'Sin rol',
       bio: 'Completa tu perfil competitivo desde Editar perfil.',
       role: 'JUGADOR', avatar: null, color: '#ef233c',
@@ -196,6 +244,44 @@
     };
   }
 
+  // ---------- Permanent User Profile Storage (survives reloads & deploys) ----------
+  const USER_KEY = 'vants.track.user.v1';
+  function loadSavedUser() {
+    try {
+      const direct = localStorage.getItem(USER_KEY);
+      if (direct) return JSON.parse(direct);
+      // Migrate from any older static DB key if user already edited before
+      for (const oldKey of ['vants.track.real.v2', 'vants.track.real.v1', 'vants.track.static.v1']) {
+        const raw = localStorage.getItem(oldKey);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed?.user && (parsed.user.handle !== 'Jugador' || parsed.user.avatar)) {
+            localStorage.setItem(USER_KEY, JSON.stringify(parsed.user));
+            return parsed.user;
+          }
+        }
+      }
+    } catch {}
+    return null;
+  }
+
+  function saveUserLocally(u) {
+    try {
+      localStorage.setItem(USER_KEY, JSON.stringify(u));
+      return true;
+    } catch {
+      try {
+        const slim = { ...u, avatar: u.avatar && u.avatar.startsWith('data:') ? null : u.avatar };
+        localStorage.setItem(USER_KEY, JSON.stringify(slim));
+      } catch {}
+      return false;
+    }
+  }
+
+  // Hydrate user immediately on script load so UI never flashes default before bootstrap
+  const hydratedUser = loadSavedUser();
+  if (hydratedUser) state.user = { ...state.user, ...hydratedUser };
+
   let staticDbCache = null;
   function getStaticDb() {
     if (!staticDbCache) {
@@ -203,11 +289,15 @@
         const raw = localStorage.getItem(STATIC_KEY);
         staticDbCache = raw ? JSON.parse(raw) : seedStaticDb();
       } catch { staticDbCache = seedStaticDb(); }
+      const savedU = loadSavedUser();
+      if (savedU) staticDbCache.user = { ...staticDbCache.user, ...savedU };
     }
     return staticDbCache;
   }
   function persistStaticDb() {
-    try { localStorage.setItem(STATIC_KEY, JSON.stringify(getStaticDb())); } catch {}
+    const db = getStaticDb();
+    saveUserLocally(db.user);
+    try { localStorage.setItem(STATIC_KEY, JSON.stringify(db)); } catch {}
   }
 
   function localNow() {
@@ -219,16 +309,30 @@
     if (path === '/api/bootstrap') return db;
     if (path === '/api/profile/update') {
       const u = db.user;
-      if (body.handle) u.handle = String(body.handle).trim().slice(0, 24) || u.handle;
-      if (body.tag) { const tg = String(body.tag).trim().slice(0, 10); u.tag = tg.startsWith('#') ? tg : '#' + tg; }
-      if (body.rank) u.rank = String(body.rank).trim().slice(0, 32);
+      if (body.handle !== undefined) {
+        const h = String(body.handle).trim().slice(0, 24);
+        if (h) u.handle = h;
+      }
+      if (body.tag !== undefined) {
+        const tg = String(body.tag).trim().slice(0, 10);
+        if (tg) u.tag = tg.startsWith('#') ? tg : '#' + tg;
+      }
+      if (body.rankTier !== undefined) {
+        u.rankTier = Math.max(0, Math.min(27, Number(body.rankTier) || 0));
+        if (body.rankRr !== undefined) u.rankRr = Math.max(0, Math.min(9999, Number(body.rankRr) || 0));
+        u.rank = formatRankLabel(u.rankTier, u.rankRr);
+        if (u.rankTier > 0) u.peakRank = getRankMeta(u.rankTier).name;
+      } else if (body.rank) {
+        u.rank = String(body.rank).trim().slice(0, 32);
+      }
       if (body.peakRank) u.peakRank = String(body.peakRank).trim().slice(0, 36);
-      if (body.team !== undefined) u.team = String(body.team).trim().slice(0, 32) || 'Agente Libre';
-      if (body.region !== undefined) u.region = String(body.region).trim().slice(0, 32) || 'LATAM';
-      if (body.mainRole !== undefined) u.mainRole = String(body.mainRole).trim().slice(0, 28) || 'Flex';
+      if (body.team !== undefined) u.team = String(body.team).trim().slice(0, 32) || 'Sin equipo';
+      if (body.region !== undefined) u.region = String(body.region).trim().slice(0, 32) || 'Sin definir';
+      if (body.mainRole !== undefined) u.mainRole = String(body.mainRole).trim().slice(0, 28) || 'Sin rol';
       if (body.bio !== undefined) u.bio = String(body.bio).trim().slice(0, 180);
       if (body.color) u.color = body.color;
       if (body.avatar !== undefined) u.avatar = body.avatar || null;
+      saveUserLocally(u);
       persistStaticDb();
       return { user: { ...u } };
     }
@@ -342,12 +446,20 @@
 
   async function api(path, body) {
     if (state.staticMode) return handleStaticApi(path, body);
-    const headers = { 'Content-Type': 'application/json' };
-    if (state.token) headers['Authorization'] = 'Bearer ' + state.token;
-    const res = await fetch(path, body ? { method: 'POST', headers, body: JSON.stringify(body) } : { headers });
-    const ct = res.headers.get('content-type') || '';
-    if (!res.ok || !ct.includes('application/json')) throw new Error('HTTP ' + res.status);
-    return res.json();
+    try {
+      const headers = { 'Content-Type': 'application/json' };
+      if (state.token) headers['Authorization'] = 'Bearer ' + state.token;
+      const res = await fetch(path, body ? { method: 'POST', headers, body: JSON.stringify(body) } : { headers });
+      const ct = res.headers.get('content-type') || '';
+      if (!res.ok || !ct.includes('application/json')) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      if (path === '/api/profile/update' && data?.user) saveUserLocally(data.user);
+      return data;
+    } catch (err) {
+      if (path === '/api/bootstrap') throw err;
+      state.staticMode = true;
+      return handleStaticApi(path, body);
+    }
   }
 
   const PROFILE_HASH = {
@@ -396,7 +508,11 @@
     applyHashRoute(false);
     try {
       const d = await api('/api/bootstrap');
+      const localU = loadSavedUser();
       state.user = d.user || state.user;
+      if (localU && state.user.handle === 'Jugador' && localU.handle !== 'Jugador') {
+        state.user = { ...state.user, ...localU };
+      }
       state.games = d.games || [];
       state.clips = d.clips || [];
       state.matches = d.matches || [];
@@ -799,7 +915,10 @@
                 <button class="rank-tab ${state.seasonTab === 's4' ? 'active' : ''}" data-stab="s4">Temporada 4</button>
               </div>
               <div class="rank-hero">
-                <div class="rank-gem">${SVG.diamond}</div>
+                ${(() => {
+                  const rm = getRankMeta(state.user.rankTier, state.user.rank);
+                  return `<div class="rank-gem val-emblem" style="border-color:${rm.color}55;box-shadow:0 0 20px ${rm.color}28"><img src="${rm.icon}" alt="${esc(rm.name)}"></div>`;
+                })()}
                 <div>
                   <b style="font-size:17px;display:block">${esc(state.user.rank || 'Sin clasificar')}</b>
                   <span style="font-size:12px;color:var(--tx-3)">${st.wins}W · ${st.losses}L &nbsp; ${st.wr} WR</span>
@@ -895,6 +1014,8 @@
           handle: state.user.handle || 'Jugador',
           tag: state.user.tag || '#VANTS',
           rank: state.user.rank || 'Sin clasificar',
+          rankTier: state.user.rankTier || 0,
+          rankRr: state.user.rankRr || 0,
           peakRank: state.user.peakRank || 'Sin registro',
           team: state.user.team || 'Sin equipo',
           region: state.user.region || 'Sin definir',
@@ -906,12 +1027,16 @@
           kd: st.kd,
           hs: st.hs,
           acs: st.acs,
-          rrPct: st.wrNum,
+          rrPct: state.user.rankTier > 0
+            ? (state.user.rankTier >= 24 ? Math.min(100, Math.round(((Number(state.user.rankRr) || 0) / 500) * 100)) : Math.min(100, Number(state.user.rankRr) || 0))
+            : st.wrNum,
         }
       : {
           handle: vp.player,
           tag: '#VANTS',
           rank: `${vp.tier || 'Ranked'} · ${vp.rr} RR`,
+          rankTier: getRankMeta(null, vp.tier).tier,
+          rankRr: Number(vp.rr) || 0,
           peakRank: `#${vp.pos} en clasificación`,
           team: vp.team || 'Sin equipo',
           region: 'Circuito VANTS',
@@ -925,6 +1050,7 @@
           acs: '—',
           rrPct: Math.min(100, Math.round(((Number(vp.rr) || 0) / 3000) * 100)),
         };
+    const rankMeta = getRankMeta(p.rankTier, p.rank);
 
     const season = state.profileSeason || 's4';
     const filteredMatches = allMatches.filter((m) => state.profileMatchFilter === 'all' || m.res === state.profileMatchFilter);
@@ -954,18 +1080,20 @@
       <div class="prof-grid">
         <div class="prof-col">
           <div class="rank-card">
-            <div style="display:flex;justify-content:space-between;align-items:center">
-              <span style="font-size:12px;font-weight:600;color:var(--tx-3);text-transform:uppercase;font-family:var(--f-mono)">Rango competitivo</span>
-              <span class="prof-pill red">SPLIT 04</span>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+              <span style="font-size:12px;font-weight:600;color:var(--tx-3);text-transform:uppercase;font-family:var(--f-mono)">Rango VALORANT</span>
+              ${isMe ? '<button class="btn btn-outline btn-sm js-open-rank-picker" style="height:26px;padding:0 9px;font-size:11.5px">Cambiar rango</button>' : '<span class="prof-pill red">SPLIT 04</span>'}
             </div>
             <div class="rank-hero">
-              <div class="rank-gem">${SVG.diamond}</div>
+              <div class="rank-gem val-emblem" style="border-color:${rankMeta.color}66;box-shadow:0 0 22px ${rankMeta.color}28">
+                <img src="${rankMeta.icon}" alt="${esc(rankMeta.name)}">
+              </div>
               <div>
-                <b style="font-size:18px;display:block">${esc(p.rank)}</b>
-                <span style="font-size:12px;color:var(--tx-3)">${st.total ? `${st.wins} victorias · ${st.losses} derrotas` : 'Sin partidas registradas'}</span>
+                <b style="font-size:18px;display:block;color:${rankMeta.tier > 0 ? '#fff' : 'var(--tx-2)'}">${esc(p.rank)}</b>
+                <span style="font-size:12px;color:var(--tx-3)">${rankMeta.tier > 0 ? `${esc(rankMeta.division)} · VALORANT Oficial` : 'Selecciona tu rango real de VALORANT'}</span>
               </div>
             </div>
-            <div class="rr-track"><div class="rr-fill" style="width:${p.rrPct}%"></div></div>
+            <div class="rr-track"><div class="rr-fill" style="width:${p.rrPct}%;background:linear-gradient(90deg, ${rankMeta.color}, #2dd4bf)"></div></div>
             <div class="rank-kv">
               <div><span>Partidas</span><b>${st.total}</b></div>
               <div><span>Victorias</span><b>${st.wins}</b></div>
@@ -1765,7 +1893,41 @@
     if (!state.modal) { root.innerHTML = ''; return; }
     let html = '';
 
-    if (state.modal === 'photo') {
+    if (state.modal === 'rank-picker') {
+      const draft = state.rankDraft || { tier: getRankMeta(state.user.rankTier, state.user.rank).tier, rr: state.user.rankRr || 0 };
+      const selMeta = getRankMeta(draft.tier);
+      html = `
+      <div class="modal-bg js-close-modal">
+        <form class="modal-box" id="rank-picker-form" style="width:min(540px,100%)">
+          <h3>Rango competitivo oficial · VALORANT</h3>
+          <p>Selecciona tu rango real de VALORANT (Hierro 1 hasta Radiante) y tus puntos RR actuales.</p>
+          <div class="av-modal-preview">
+            <div class="rank-gem val-emblem" style="border-color:${selMeta.color}66;box-shadow:0 0 20px ${selMeta.color}30">
+              <img src="${selMeta.icon}" alt="${esc(selMeta.name)}">
+            </div>
+            <div style="flex:1">
+              <b style="font-size:16px;display:block;color:#fff">${esc(formatRankLabel(draft.tier, draft.rr))}</b>
+              <span style="font-size:12px;color:var(--tx-3)">División: ${esc(selMeta.division)}</span>
+            </div>
+            <div class="f-grp" style="width:110px;margin:0">
+              <label>Puntos RR</label>
+              <input id="rp-rr" type="number" min="0" max="9999" value="${Number(draft.rr) || 0}">
+            </div>
+          </div>
+          <div class="rank-picker-grid">
+            ${VALORANT_RANKS.map((r) => `
+              <button type="button" class="rank-opt ${Number(draft.tier) === r.tier ? 'active' : ''}" data-pick-rank="${r.tier}">
+                <img src="${r.icon}" alt="${esc(r.name)}">
+                <span>${esc(r.name)}</span>
+              </button>`).join('')}
+          </div>
+          <div class="modal-foot">
+            <button type="button" class="btn btn-outline js-close-modal">Cancelar</button>
+            <button type="submit" class="btn btn-red">Guardar rango</button>
+          </div>
+        </form>
+      </div>`;
+    } else if (state.modal === 'photo') {
       const draft = state.photoDraft || { avatar: state.user.avatar, color: state.user.color || '#ef233c' };
       html = `
       <div class="modal-bg js-close-modal">
@@ -1833,10 +1995,16 @@
             <div class="f-grp"><label>Equipo</label><input id="a-team" maxlength="32" value="${esc(state.user.team || '')}" placeholder="Ej. Mi Equipo"></div>
             <div class="f-grp"><label>Rol principal</label><input id="a-role" maxlength="28" value="${esc(state.user.mainRole || '')}" placeholder="Ej. Duelista / IGL"></div>
           </div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-            <div class="f-grp"><label>Rango actual</label><input id="a-rank" maxlength="28" value="${esc(state.user.rank || '')}" placeholder="Ej. Inmortal I"></div>
-            <div class="f-grp"><label>Región</label><input id="a-region" maxlength="32" value="${esc(state.user.region || '')}" placeholder="Ej. LATAM"></div>
+          <div style="display:grid;grid-template-columns:1.3fr 0.7fr;gap:10px">
+            <div class="f-grp">
+              <label>Rango VALORANT</label>
+              <select id="a-rank-tier">
+                ${VALORANT_RANKS.map((r) => `<option value="${r.tier}" ${getRankMeta(state.user.rankTier, state.user.rank).tier === r.tier ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="f-grp"><label>Puntos RR</label><input id="a-rank-rr" type="number" min="0" max="9999" value="${Number(state.user.rankRr) || 0}"></div>
           </div>
+          <div class="f-grp"><label>Región</label><input id="a-region" maxlength="32" value="${esc(state.user.region || '')}" placeholder="Ej. LATAM"></div>
           <div class="f-grp"><label>Biografía</label><textarea id="a-bio" rows="2" maxlength="180">${esc(state.user.bio || '')}</textarea></div>
           <div class="modal-foot"><button type="button" class="btn btn-outline js-close-modal">Cancelar</button><button type="submit" class="btn btn-red">Guardar perfil</button></div>
         </form>
@@ -1956,12 +2124,34 @@
       reader.readAsDataURL(file);
     });
 
+    $('#rank-picker-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const tier = Number(state.rankDraft?.tier ?? getRankMeta(state.user.rankTier, state.user.rank).tier) || 0;
+      const rr = Math.max(0, Math.min(9999, Number($('#rp-rr')?.value) || 0));
+      try {
+        const d = await api('/api/profile/update', {
+          rankTier: tier,
+          rankRr: rr,
+          rank: formatRankLabel(tier, rr),
+          peakRank: tier > 0 ? getRankMeta(tier).name : 'Sin registro',
+        });
+        state.user = d.user;
+        saveUserLocally(d.user);
+        state.viewedPlayer = null;
+        state.rankDraft = null;
+        state.modal = null;
+        toast(`Rango actualizado: ${d.user.rank}`);
+        render();
+      } catch { toast('Error al guardar rango'); }
+    });
+
     $('#photo-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const draft = state.photoDraft || { avatar: state.user.avatar, color: state.user.color || '#ef233c' };
       try {
         const d = await api('/api/profile/update', { avatar: draft.avatar, color: draft.color });
         state.user = d.user;
+        saveUserLocally(d.user);
         state.viewedPlayer = null;
         state.photoDraft = null;
         state.modal = null;
@@ -1972,17 +2162,23 @@
 
     $('#auth-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
+      const tier = Number($('#a-rank-tier')?.value) || 0;
+      const rr = Math.max(0, Math.min(9999, Number($('#a-rank-rr')?.value) || 0));
       try {
         const d = await api('/api/profile/update', {
           handle: $('#a-handle').value,
           tag: $('#a-tag').value,
           team: $('#a-team').value,
           mainRole: $('#a-role').value,
-          rank: $('#a-rank').value,
+          rankTier: tier,
+          rankRr: rr,
+          rank: formatRankLabel(tier, rr),
+          peakRank: tier > 0 ? getRankMeta(tier).name : state.user.peakRank,
           region: $('#a-region').value,
           bio: $('#a-bio').value,
         });
         state.user = d.user;
+        saveUserLocally(d.user);
         state.viewedPlayer = null;
         state.modal = null;
         toast(`Perfil actualizado: ${d.user.handle}`);
@@ -2101,8 +2297,21 @@
   // ---------- Delegated Clicks ----------
   document.addEventListener('click', async (e) => {
     const t = e.target;
-    if (t.classList.contains('modal-bg') || t.closest('button.js-close-modal')) { state.modal = null; state.photoDraft = null; renderModals(); return; }
+    if (t.classList.contains('modal-bg') || t.closest('button.js-close-modal')) { state.modal = null; state.photoDraft = null; state.rankDraft = null; renderModals(); return; }
     if (t.closest('.js-open-auth')) { state.modal = 'auth'; renderModals(); return; }
+    if (t.closest('.js-open-rank-picker')) {
+      state.rankDraft = { tier: getRankMeta(state.user.rankTier, state.user.rank).tier, rr: state.user.rankRr || 0 };
+      state.modal = 'rank-picker';
+      renderModals();
+      return;
+    }
+    const pr = t.closest('[data-pick-rank]');
+    if (pr) {
+      const rrInput = $('#rp-rr');
+      state.rankDraft = { tier: Number(pr.dataset.pickRank) || 0, rr: rrInput ? Number(rrInput.value) || 0 : (state.rankDraft?.rr || 0) };
+      renderModals();
+      return;
+    }
     if (t.closest('.js-open-photo')) {
       state.photoDraft = { avatar: state.user.avatar || null, color: state.user.color || '#ef233c' };
       state.modal = 'photo';

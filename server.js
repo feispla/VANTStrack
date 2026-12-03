@@ -432,6 +432,8 @@ const server = http.createServer(async (req, res) => {
       user.tag = tg.startsWith('#') ? tg : '#' + tg;
     }
     if (body.rank) user.rank = String(body.rank).trim().slice(0, 32);
+    if (body.rankTier !== undefined) user.rankTier = Math.max(0, Math.min(27, Number(body.rankTier) || 0));
+    if (body.rankRr !== undefined) user.rankRr = Math.max(0, Math.min(9999, Number(body.rankRr) || 0));
     if (body.peakRank) user.peakRank = String(body.peakRank).trim().slice(0, 36);
     if (body.team !== undefined) user.team = String(body.team).trim().slice(0, 32) || 'Agente Libre';
     if (body.region !== undefined) user.region = String(body.region).trim().slice(0, 32) || 'LATAM';
