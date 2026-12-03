@@ -170,6 +170,7 @@
       redirectUri: 'https://track.vants.cc/api/auth/discord/callback',
     },
     accountsByDiscordId: {},
+    linkerStatus: {},
     valotracker: { totalDiscord: 0, totalRanked: 0, ultima: null, distribution: [], jugadores: [] },
     token: localStorage.getItem('vants.token') || '',
     user: {
@@ -482,9 +483,17 @@
       const loginOk = sp.get('discord_login') === 'ok';
       const authSetup = sp.get('auth_setup') === '1';
       const authErr = sp.get('discord_error');
-      if (loginOk || authSetup || authErr) {
+      const linkedProv = sp.get('linked');
+      const linkErr = sp.get('link_err');
+      const linkSetup = sp.get('link_setup');
+      if (loginOk || authSetup || authErr || linkedProv || linkErr || linkSetup) {
         history.replaceState(null, '', window.location.pathname + (window.location.hash || '#perfil/temporada-4'));
       }
+
+      fetch('/api/link/status', { credentials: 'same-origin' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => { if (d?.ok) { state.linkerStatus = d.providers || {}; render(); } })
+        .catch(() => {});
 
       const res = await fetch('/api/auth/me', { credentials: 'same-origin' });
       const ct = res.headers.get('content-type') || '';
@@ -544,6 +553,13 @@
           toast('Falta agregar DISCORD_CLIENT_SECRET en Cloudflare para activar OAuth2');
         } else if (authErr) {
           toast(`No se pudo completar el login con Discord (${authErr})`);
+        } else if (linkedProv) {
+          const plName = CONNECTED_PLATFORMS.find((x) => x.id === linkedProv)?.name || linkedProv;
+          toast(`Cuenta verificada con OAuth: ${plName}`);
+        } else if (linkSetup) {
+          toast(`Falta el Client Secret de ${linkSetup.toUpperCase()} en Cloudflare (puedes vincular tu usuario manualmente mientras tanto)`);
+        } else if (linkErr) {
+          toast(`No se pudo verificar la cuenta (${linkErr})`);
         }
         render();
       }
@@ -2114,9 +2130,12 @@
             : `<p class="acct-desc">${esc(pl.placeholder)}</p>`}
           <div class="acct-foot">
             ${canEdit
-              ? `<button type="button" class="btn ${linked ? 'btn-outline' : 'btn-red'} btn-sm" data-link-acct="${pl.id}">${linked ? 'Editar' : 'Conectar'}</button>
+              ? `${state.linkerStatus[pl.id]?.ready
+                   ? `<a href="/api/link/${pl.id}/start" class="btn btn-red btn-sm" style="text-decoration:none">${linked?.verified ? 'Re-verificar OAuth' : 'Conectar OAuth'}</a>
+                      <button type="button" class="btn btn-outline btn-sm" data-link-acct="${pl.id}">${linked ? 'Editar' : 'Manual'}</button>`
+                   : `<button type="button" class="btn ${linked ? 'btn-outline' : 'btn-red'} btn-sm" data-link-acct="${pl.id}">${linked ? 'Editar' : 'Conectar'}</button>`}
                  ${linked ? `<button type="button" class="btn btn-outline btn-sm" data-unlink-acct="${pl.id}">Quitar</button>` : ''}
-                 ${pl.oauthUrl ? `<a href="${esc(pl.oauthUrl)}" target="_blank" rel="noopener" class="btn btn-outline btn-sm" style="margin-left:auto;text-decoration:none">OAuth vants.cc ↗</a>` : ''}`
+                 ${!state.linkerStatus[pl.id]?.ready && pl.oauthUrl ? `<a href="${esc(pl.oauthUrl)}" target="_blank" rel="noopener" class="btn btn-outline btn-sm" style="margin-left:auto;text-decoration:none">OAuth vants.cc ↗</a>` : ''}`
               : (isMe
                   ? `<button type="button" class="btn btn-discord btn-sm js-discord-login">${SVG.discord} Entra con Discord</button>`
                   : (linked && linked.profileUrl ? `<a href="${esc(linked.profileUrl)}" target="_blank" rel="noopener" class="btn btn-outline btn-sm" style="text-decoration:none">Abrir perfil ↗</a>` : `<span style="font-size:12px;color:var(--tx-3)">No vinculada</span>`))}

@@ -620,6 +620,20 @@ export default {
       return jsonNoStore({ ok: true, discordId: String(sess.id), accounts });
     }
 
+    // 0F. Native OAuth2 / OpenID Linkers & Callbacks (Steam OpenID, Kick OAuth 2.1 PKCE, Epic, FACEIT, Twitch, YouTube)
+    if (url.pathname === '/api/link/status' && request.method === 'GET') {
+      return jsonNoStore({
+        ok: true,
+        providers: buildLinkerStatus(env, url.origin),
+      });
+    }
+
+    const linkMatch = url.pathname.match(/^\/api\/link\/(steam|kick|epic|faceit|twitch|youtube)\/(start|callback)$/);
+    if (linkMatch && request.method === 'GET') {
+      const [, provider, action] = linkMatch;
+      return handleNativeLinker(request, env, url, provider, action);
+    }
+
     // 1. Live Automatic ValoTracker + Discord Ranking & Distribution (ALL Discord members)
     if (url.pathname === '/api/valotracker' && request.method === 'GET') {
       try {
@@ -923,4 +937,328 @@ async function loadUserAccounts(env, discordId) {
   }
 
   return accounts;
+}
+
+
+// ---------- Native OAuth2 / OpenID Linker Engine (Steam, Kick PKCE, Epic, FACEIT, Twitch, YouTube) ----------
+const LINK_STATE_COOKIE = 'vt_link_state';
+
+const NATIVE_OAUTH_PROVIDERS = {
+  steam: {
+    type: 'openid',
+    ready: () => true,
+  },
+  kick: {
+    type: 'oauth2',
+    authorize: 'https://id.kick.com/oauth/authorize',
+    token: 'https://id.kick.com/oauth/token',
+    scope: 'user:read channel:read',
+    pkce: true,
+    basicAuth: false,
+    clientId: (env) => env.KICK_CLIENT_ID || '01M4W9NBXSXR43BP4T2KD8KCX1',
+    clientSecret: (env) => env.KICK_CLIENT_SECRET || '',
+    profile: async (accessToken) => {
+      const r = await fetch('https://api.kick.com/public/v1/users', {
+        headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json' },
+      });
+      const d = await r.json().catch(() => ({}));
+      const u = Array.isArray(d?.data) ? d.data[0] : (d?.data || d);
+      const name = u?.name || u?.username || u?.slug || (u?.user_id ? `kick_${u.user_id}` : '');
+      if (!name) throw new Error('perfil_kick');
+      return { handle: String(name), profileUrl: `https://kick.com/${encodeURIComponent(String(name))}` };
+    },
+  },
+  epic: {
+    type: 'oauth2',
+    authorize: 'https://www.epicgames.com/id/authorize',
+    token: 'https://api.epicgames.dev/epic/oauth/v2/token',
+    scope: 'basic_profile',
+    pkce: false,
+    basicAuth: true,
+    clientId: (env) => env.EPIC_CLIENT_ID || 'xyza7891Z6aDFRRrUpYMO0Hi3cf2Lmni',
+    clientSecret: (env) => env.EPIC_CLIENT_SECRET || '',
+    profile: async (accessToken, tokenJson) => {
+      const accountId = tokenJson?.account_id;
+      let displayName = accountId || '';
+      if (accountId) {
+        try {
+          const r = await fetch(`https://api.epicgames.dev/epic/id/v2/accounts?accountId=${encodeURIComponent(accountId)}`, {
+            headers: { Authorization: `Bearer ${accessToken}` },
+          });
+          const arr = await r.json().catch(() => []);
+          if (Array.isArray(arr) && arr[0]?.displayName) displayName = arr[0].displayName;
+        } catch {}
+      }
+      if (!displayName) throw new Error('perfil_epic');
+      return { handle: String(displayName), profileUrl: `https://store.epicgames.com/u/${encodeURIComponent(String(displayName))}` };
+    },
+  },
+  faceit: {
+    type: 'oauth2',
+    authorize: 'https://accounts.faceit.com',
+    token: 'https://api.faceit.com/auth/v1/oauth/token',
+    scope: 'openid email profile',
+    pkce: true,
+    basicAuth: true,
+    extras: { redirect_popup: 'true' },
+    clientId: (env) => env.FACEIT_CLIENT_ID || '',
+    clientSecret: (env) => env.FACEIT_CLIENT_SECRET || '',
+    profile: async (accessToken) => {
+      const r = await fetch('https://api.faceit.com/auth/v1/resources/userinfo', {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      const d = await r.json().catch(() => ({}));
+      const nick = d?.nickname || d?.preferred_username || d?.name || d?.guid || d?.sub;
+      if (!nick) throw new Error('perfil_faceit');
+      return { handle: String(nick), profileUrl: `https://www.faceit.com/es/players/${encodeURIComponent(String(nick))}` };
+    },
+  },
+  twitch: {
+    type: 'oauth2',
+    authorize: 'https://id.twitch.tv/oauth2/authorize',
+    token: 'https://id.twitch.tv/oauth2/token',
+    scope: 'user:read:email',
+    pkce: false,
+    basicAuth: false,
+    clientId: (env) => env.TWITCH_CLIENT_ID || 'x6zeqc8b632zlqz21dm88cw5tna8mj',
+    clientSecret: (env) => env.TWITCH_CLIENT_SECRET || '',
+    profile: async (accessToken, _tok, env) => {
+      const r = await fetch('https://api.twitch.tv/helix/users', {
+        headers: { Authorization: `Bearer ${accessToken}`, 'Client-Id': env.TWITCH_CLIENT_ID || 'x6zeqc8b632zlqz21dm88cw5tna8mj' },
+      });
+      const d = await r.json().catch(() => ({}));
+      const u = d?.data?.[0];
+      if (!u?.login) throw new Error('perfil_twitch');
+      return { handle: String(u.login), profileUrl: `https://www.twitch.tv/${encodeURIComponent(String(u.login))}` };
+    },
+  },
+  youtube: {
+    type: 'oauth2',
+    authorize: 'https://accounts.google.com/o/oauth2/v2/auth',
+    token: 'https://oauth2.googleapis.com/token',
+    scope: 'https://www.googleapis.com/auth/youtube.readonly',
+    pkce: true,
+    basicAuth: false,
+    extras: { access_type: 'online' },
+    clientId: (env) => env.GOOGLE_CLIENT_ID || '238603325169-k1kv9sd18gj09skun2570etpdnnkqj5b.apps.googleusercontent.com',
+    clientSecret: (env) => env.GOOGLE_CLIENT_SECRET || '',
+    profile: async (accessToken) => {
+      const r = await fetch('https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true', {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      const d = await r.json().catch(() => ({}));
+      const ch = d?.items?.[0];
+      const handle = ch?.snippet?.customUrl || ch?.snippet?.title || ch?.id;
+      if (!handle) throw new Error('perfil_youtube');
+      const clean = String(handle).replace(/^@/, '');
+      return { handle: `@${clean}`, profileUrl: `https://www.youtube.com/@${encodeURIComponent(clean)}` };
+    },
+  },
+};
+
+function buildLinkerStatus(env, origin) {
+  const out = {
+    discord: {
+      ready: Boolean((env.DISCORD_CLIENT_ID || '1564805627979632730') && env.DISCORD_CLIENT_SECRET),
+      redirectUri: `${origin}/api/auth/discord/callback`,
+    },
+  };
+  for (const [k, cfg] of Object.entries(NATIVE_OAUTH_PROVIDERS)) {
+    const ready = cfg.type === 'openid' ? true : Boolean(cfg.clientId(env) && cfg.clientSecret(env));
+    out[k] = {
+      ready,
+      type: cfg.type,
+      clientId: cfg.type === 'oauth2' ? (cfg.clientId(env) || null) : null,
+      redirectUri: `${origin}/api/link/${k}/callback`,
+    };
+  }
+  return out;
+}
+
+async function pkceChallenge(verifier) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+  return b64uEncode(new Uint8Array(digest));
+}
+
+async function saveVerifiedAccount(env, discordId, platform, handle, profileUrl, source) {
+  if (!env.DB) return;
+  await ensureSocialTable(env.DB);
+  await env.DB.prepare(
+    `INSERT INTO track_social_links (discord_id, platform, handle, profile_url, verified, source, updated_at)
+     VALUES (?, ?, ?, ?, 1, ?, datetime('now'))
+     ON CONFLICT(discord_id, platform) DO UPDATE SET
+       handle = excluded.handle,
+       profile_url = excluded.profile_url,
+       verified = 1,
+       source = excluded.source,
+       updated_at = datetime('now')`
+  ).bind(String(discordId), platform, handle, profileUrl, source).run();
+}
+
+async function handleNativeLinker(request, env, url, provider, action) {
+  const cfg = NATIVE_OAUTH_PROVIDERS[provider];
+  if (!cfg) return Response.redirect(`${url.origin}/?link_err=unsupported#perfil/cuentas`, 302);
+  const cookies = parseCookies(request.headers.get('Cookie') || '');
+  const sess = await verifySession(cookies[SESSION_COOKIE], env);
+  const redirectUri = `${url.origin}/api/link/${provider}/callback`;
+
+  if (action === 'start') {
+    if (!sess) {
+      return Response.redirect(`${url.origin}/api/auth/discord/login`, 302);
+    }
+
+    // Steam OpenID 2.0 (works 100% natively with ZERO client secret!)
+    if (provider === 'steam') {
+      const nonce = randomHex(16);
+      const stateCookieVal = await signSession({ id: sess.id, provider: 'steam', nonce, exp: Date.now() + 600_000 }, env);
+      const steamUrl = new URL('https://steamcommunity.com/openid/login');
+      steamUrl.searchParams.set('openid.ns', 'http://specs.openid.net/auth/2.0');
+      steamUrl.searchParams.set('openid.mode', 'checkid_setup');
+      steamUrl.searchParams.set('openid.return_to', `${redirectUri}?nonce=${encodeURIComponent(nonce)}`);
+      steamUrl.searchParams.set('openid.realm', url.origin);
+      steamUrl.searchParams.set('openid.identity', 'http://specs.openid.net/auth/2.0/identifier_select');
+      steamUrl.searchParams.set('openid.claimed_id', 'http://specs.openid.net/auth/2.0/identifier_select');
+      return new Response(null, {
+        status: 302,
+        headers: {
+          Location: steamUrl.toString(),
+          'Set-Cookie': cookieStr(LINK_STATE_COOKIE, stateCookieVal, 600),
+          'Cache-Control': 'no-store',
+        },
+      });
+    }
+
+    const cid = cfg.clientId(env);
+    const csec = cfg.clientSecret(env);
+    if (!cid || !csec) {
+      return Response.redirect(`${url.origin}/?link_setup=${encodeURIComponent(provider)}#perfil/cuentas`, 302);
+    }
+
+    const nonce = randomHex(16);
+    const verifier = cfg.pkce ? randomHex(32) : null;
+    const stateCookieVal = await signSession({ id: sess.id, provider, nonce, verifier, exp: Date.now() + 600_000 }, env);
+
+    const authUrl = new URL(cfg.authorize);
+    authUrl.searchParams.set('client_id', cid);
+    authUrl.searchParams.set('response_type', 'code');
+    authUrl.searchParams.set('redirect_uri', redirectUri);
+    authUrl.searchParams.set('scope', cfg.scope);
+    authUrl.searchParams.set('state', nonce);
+    if (verifier) {
+      authUrl.searchParams.set('code_challenge', await pkceChallenge(verifier));
+      authUrl.searchParams.set('code_challenge_method', 'S256');
+    }
+    if (cfg.extras) {
+      for (const [ek, ev] of Object.entries(cfg.extras)) authUrl.searchParams.set(ek, ev);
+    }
+
+    return new Response(null, {
+      status: 302,
+      headers: {
+        Location: authUrl.toString(),
+        'Set-Cookie': cookieStr(LINK_STATE_COOKIE, stateCookieVal, 600),
+        'Cache-Control': 'no-store',
+      },
+    });
+  }
+
+  // CALLBACK
+  const st = await verifySession(cookies[LINK_STATE_COOKIE], env);
+  if (!sess || !st || st.id !== sess.id || st.provider !== provider) {
+    return Response.redirect(`${url.origin}/?link_err=${encodeURIComponent(provider + '_state')}#perfil/cuentas`, 302);
+  }
+
+  // Steam OpenID 2.0 Verification
+  if (provider === 'steam') {
+    if (url.searchParams.get('nonce') !== st.nonce) {
+      return Response.redirect(`${url.origin}/?link_err=steam_nonce#perfil/cuentas`, 302);
+    }
+    const verifyParams = new URLSearchParams();
+    for (const [k, v] of url.searchParams.entries()) {
+      if (k.startsWith('openid.')) verifyParams.set(k, v);
+    }
+    verifyParams.set('openid.mode', 'check_authentication');
+    const vRes = await fetch('https://steamcommunity.com/openid/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: verifyParams.toString(),
+    });
+    const vTxt = await vRes.text();
+    const claimed = url.searchParams.get('openid.claimed_id') || '';
+    const m = claimed.match(/\/openid\/id\/(\d{17})$/);
+    if (!vTxt.includes('is_valid:true') || !m) {
+      return Response.redirect(`${url.origin}/?link_err=steam_invalid#perfil/cuentas`, 302);
+    }
+    const steamId = m[1];
+    await saveVerifiedAccount(env, sess.id, 'steam', steamId, `https://steamcommunity.com/profiles/${steamId}`, 'steam_openid');
+    return new Response(null, {
+      status: 302,
+      headers: {
+        Location: `${url.origin}/?linked=steam#perfil/cuentas`,
+        'Set-Cookie': cookieStr(LINK_STATE_COOKIE, '', 0),
+        'Cache-Control': 'no-store',
+      },
+    });
+  }
+
+  // Standard OAuth2 / OAuth 2.1 PKCE Callback
+  const errParam = url.searchParams.get('error');
+  if (errParam) {
+    return Response.redirect(`${url.origin}/?link_err=${encodeURIComponent(provider + '_' + errParam)}#perfil/cuentas`, 302);
+  }
+  const code = url.searchParams.get('code');
+  const returnedState = url.searchParams.get('state');
+  if (!code || !returnedState || returnedState !== st.nonce) {
+    return Response.redirect(`${url.origin}/?link_err=${encodeURIComponent(provider + '_state')}#perfil/cuentas`, 302);
+  }
+
+  const cid = cfg.clientId(env);
+  const csec = cfg.clientSecret(env);
+  if (!cid || !csec) {
+    return Response.redirect(`${url.origin}/?link_setup=${encodeURIComponent(provider)}#perfil/cuentas`, 302);
+  }
+
+  try {
+    const body = new URLSearchParams({
+      grant_type: 'authorization_code',
+      code,
+      redirect_uri: redirectUri,
+    });
+    const headers = {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      Accept: 'application/json',
+    };
+    if (cfg.basicAuth) {
+      // RFC 6749 §2.3: use HTTP Basic ONLY (never duplicate client_id/client_secret in body)
+      headers.Authorization = 'Basic ' + btoa(`${cid}:${csec}`);
+    } else {
+      body.set('client_id', cid);
+      body.set('client_secret', csec);
+    }
+    if (st.verifier) body.set('code_verifier', st.verifier);
+
+    const tokRes = await fetch(cfg.token, { method: 'POST', headers, body: body.toString() });
+    const tok = await tokRes.json().catch(() => ({}));
+    if (!tokRes.ok || !tok.access_token) {
+      if (provider === 'epic' && typeof tok.continuationUrl === 'string' && /^https:\/\/(www\.)?epicgames\.com\//i.test(tok.continuationUrl)) {
+        return Response.redirect(tok.continuationUrl, 302);
+      }
+      const codeErr = String(tok.errorCode || tok.error || tokRes.status).split('.').pop();
+      return Response.redirect(`${url.origin}/?link_err=${encodeURIComponent(provider + '_' + codeErr)}#perfil/cuentas`, 302);
+    }
+
+    const prof = await cfg.profile(tok.access_token, tok, env);
+    await saveVerifiedAccount(env, sess.id, provider, prof.handle, prof.profileUrl, `${provider}_oauth`);
+
+    return new Response(null, {
+      status: 302,
+      headers: {
+        Location: `${url.origin}/?linked=${encodeURIComponent(provider)}#perfil/cuentas`,
+        'Set-Cookie': cookieStr(LINK_STATE_COOKIE, '', 0),
+        'Cache-Control': 'no-store',
+      },
+    });
+  } catch (e) {
+    return Response.redirect(`${url.origin}/?link_err=${encodeURIComponent(provider + '_error')}#perfil/cuentas`, 302);
+  }
 }
