@@ -975,7 +975,7 @@ const NATIVE_OAUTH_PROVIDERS = {
     scope: 'basic_profile',
     pkce: false,
     basicAuth: true,
-    clientId: (env) => env.EPIC_CLIENT_ID || 'xyza7891Z6aDFRRrUpYMO0Hi3cf2Lmni',
+    clientId: (env) => env.EPIC_CLIENT_ID || 'xyza7891IVaFY1FBOCy1KYDvlzki0VZt',
     clientSecret: (env) => env.EPIC_CLIENT_SECRET || '',
     profile: async (accessToken, tokenJson) => {
       const accountId = tokenJson?.account_id;
