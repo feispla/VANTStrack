@@ -1240,6 +1240,15 @@ async function handleNativeLinker(request, env, url, provider, action) {
     const tokRes = await fetch(cfg.token, { method: 'POST', headers, body: body.toString() });
     const tok = await tokRes.json().catch(() => ({}));
     if (!tokRes.ok || !tok.access_token) {
+      console.error(JSON.stringify({
+        tipo: 'oauth_token_err',
+        provider,
+        status: tokRes.status,
+        error: tok.errorCode || tok.error || null,
+        correctiveAction: tok.correctiveAction || null,
+        hasContinuationUrl: Boolean(tok.continuationUrl),
+        desc: tok.errorDescription || tok.errorMessage || null,
+      }));
       if (provider === 'epic' && typeof tok.continuationUrl === 'string' && /^https:\/\/(www\.)?epicgames\.com\//i.test(tok.continuationUrl)) {
         return Response.redirect(tok.continuationUrl, 302);
       }
