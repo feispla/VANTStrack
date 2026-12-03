@@ -1,7 +1,137 @@
-// VANTS TRACK — Cloudflare Worker (Static Assets + Live Discord Members API)
+// VANTS TRACK — Cloudflare Worker (Static Assets + Live Discord Members & ValoTracker API)
+const TIER_NAMES = {
+  3: 'Hierro 1', 4: 'Hierro 2', 5: 'Hierro 3',
+  6: 'Bronce 1', 7: 'Bronce 2', 8: 'Bronce 3',
+  9: 'Plata 1', 10: 'Plata 2', 11: 'Plata 3',
+  12: 'Oro 1', 13: 'Oro 2', 14: 'Oro 3',
+  15: 'Platino 1', 16: 'Platino 2', 17: 'Platino 3',
+  18: 'Diamante 1', 19: 'Diamante 2', 20: 'Diamante 3',
+  21: 'Ascendente 1', 22: 'Ascendente 2', 23: 'Ascendente 3',
+  24: 'Inmortal 1', 25: 'Inmortal 2', 26: 'Inmortal 3',
+  27: 'Radiante',
+};
+const DIVISION_BASE = [
+  { tier: 27, name: 'Radiante', color: '#ffffaa' },
+  { tier: 24, name: 'Inmortal', color: '#bb3d65' },
+  { tier: 21, name: 'Ascendente', color: '#6ae2af' },
+  { tier: 18, name: 'Diamante', color: '#b489c4' },
+  { tier: 15, name: 'Platino', color: '#59a9b6' },
+  { tier: 12, name: 'Oro', color: '#eccf56' },
+  { tier: 9,  name: 'Plata', color: '#bbc2c2' },
+  { tier: 6,  name: 'Bronce', color: '#a5855d' },
+  { tier: 3,  name: 'Hierro', color: '#868986' },
+];
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+
+    // 1. Real ValoTracker Ranking + Discord Server Rank Distribution (live from int.vants.cc + D1 integ_valotracker)
+    if (url.pathname === '/api/valotracker' && request.method === 'GET') {
+      try {
+        const [rankRes, statusRes] = await Promise.all([
+          fetch('https://int.vants.cc/valorant/ranking', { cf: { cacheTtl: 60 } }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+          fetch('https://int.vants.cc/valorant/estado', { cf: { cacheTtl: 60 } }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+        ]);
+
+        let distribution = [];
+        let totalDiscord = statusRes?.ultima?.miembros || 0;
+        let totalRanked = statusRes?.ultima?.con_rango || 0;
+
+        if (env.DB) {
+          const rows = (await env.DB.prepare(
+            'SELECT tier_id, COUNT(*) as n FROM integ_valotracker WHERE fuera = 0 GROUP BY tier_id ORDER BY tier_id DESC'
+          ).all().catch(() => ({ results: [] }))).results || [];
+
+          const byBase = new Map();
+          let sumAll = 0;
+          let sumRanked = 0;
+          for (const r of rows) {
+            const count = Number(r.n) || 0;
+            sumAll += count;
+            if (r.tier_id != null) {
+              sumRanked += count;
+              const t = Number(r.tier_id);
+              const div = DIVISION_BASE.find((d) => (d.tier === 27 ? t === 27 : t >= d.tier && t < d.tier + 3));
+              if (div) byBase.set(div.tier, (byBase.get(div.tier) || 0) + count);
+            }
+          }
+          if (sumAll > 0) {
+            totalDiscord = sumAll;
+            totalRanked = sumRanked;
+          }
+          distribution = DIVISION_BASE
+            .filter((d) => (byBase.get(d.tier) || 0) > 0)
+            .map((d) => ({
+              tier_id: d.tier,
+              name: d.name,
+              color: d.color,
+              icon: `assets/ranks/${d.tier}.png`,
+              count: byBase.get(d.tier) || 0,
+            }));
+        }
+
+        const jugadores = (rankRes?.jugadores || []).map((j, idx) => ({
+          pos: idx + 1,
+          pid: j.pid,
+          player: j.nick,
+          avatar: j.avatar || null,
+          tier_id: Number(j.tier_id) || 0,
+          tier: j.tier || TIER_NAMES[j.tier_id] || 'Sin clasificar',
+          icon: `assets/ranks/${Number(j.tier_id) || 0}.png`,
+          region: j.region ? String(j.region).toUpperCase() : 'LATAM',
+          actualizado: j.actualizado || null,
+          fuente: 'ValoTracker',
+        }));
+
+        return json({
+          ok: true,
+          fuente: 'valotracker',
+          totalDiscord,
+          totalRanked,
+          ultima: statusRes?.ultima || null,
+          distribution,
+          jugadores,
+        }, 200);
+      } catch (err) {
+        return json({ ok: false, error: String(err?.message || err) }, 500);
+      }
+    }
+
+    // 2. Lookup individual Discord ID in D1 integ_valotracker (for 1-click Profile Rank Sync)
+    if (url.pathname === '/api/valotracker/lookup' && request.method === 'GET') {
+      const discordId = String(url.searchParams.get('discordId') || '').trim();
+      if (!/^\d{15,22}$/.test(discordId)) {
+        return json({ ok: false, error: 'Ingresa un Discord ID numérico válido (17-20 dígitos).' }, 400);
+      }
+      if (!env.DB) return json({ ok: false, error: 'Base D1 no conectada' }, 500);
+
+      const row = await env.DB.prepare(
+        'SELECT discord_id, tier_id, division, region, fuera, visto FROM integ_valotracker WHERE discord_id = ? LIMIT 1'
+      ).bind(discordId).first().catch(() => null);
+
+      if (!row || row.fuera) {
+        return json({ ok: false, found: false, error: 'Ese Discord ID no aparece en VANTS Creators todavía. Vincula tu Riot ID con /link en Discord.' }, 404);
+      }
+      if (row.tier_id == null) {
+        return json({ ok: true, found: true, tier_id: 0, tier: 'Sin clasificar', region: row.region ? String(row.region).toUpperCase() : 'LATAM', visto: row.visto, fuente: 'ValoTracker' }, 200);
+      }
+      const tierId = Number(row.tier_id);
+      const baseDiv = DIVISION_BASE.find((d) => (d.tier === 27 ? tierId === 27 : tierId >= d.tier && tierId < d.tier + 3));
+      const tierName = row.division ? (TIER_NAMES[tierId] || baseDiv?.name) : (baseDiv?.name || TIER_NAMES[tierId]);
+      return json({
+        ok: true,
+        found: true,
+        discord_id: row.discord_id,
+        tier_id: tierId,
+        division: row.division,
+        tier: tierName,
+        icon: `assets/ranks/${tierId}.png`,
+        region: row.region ? String(row.region).toUpperCase() : 'LATAM',
+        visto: row.visto,
+        fuente: 'ValoTracker',
+      }, 200);
+    }
 
     if (url.pathname === '/api/discord/members' && request.method === 'GET') {
       const guildId = url.searchParams.get('guildId') || env.DISCORD_GUILD_ID || '1546641331927908472';

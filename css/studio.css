@@ -978,6 +978,32 @@ h1, h2, h3, h4 { font-family: var(--f-display); margin: 0; letter-spacing: -0.02
 .rank-opt:hover { border-color: var(--line-hi); color: #fff; }
 .rank-opt.active { border-color: var(--red); background: rgba(239,35,60,.12); color: #fff; }
 
+/* ValoTracker Discord Rank Distribution & Sync */
+.vt-dist-list { display: flex; flex-direction: column; gap: 10px; }
+.vt-dist-row {
+  display: grid; grid-template-columns: 124px 1fr 34px; align-items: center; gap: 12px; font-size: 13px;
+}
+.vt-dist-lbl { display: flex; align-items: center; gap: 8px; color: #fff; font-weight: 500; }
+.vt-dist-lbl img { width: 22px; height: 22px; object-fit: contain; flex: none; }
+.vt-dist-bar { height: 7px; border-radius: 99px; background: #1c1f28; overflow: hidden; }
+.vt-dist-bar i { display: block; height: 100%; border-radius: 99px; }
+.vt-dist-n { text-align: right; font-family: var(--f-mono); font-size: 12px; font-weight: 600; color: var(--tx-2); }
+.vt-sync-box {
+  padding: 12px; border: 1px solid rgba(88,101,242,.38); border-radius: 8px;
+  background: rgba(88,101,242,.08); display: flex; flex-direction: column; gap: 8px;
+}
+.vt-sync-row { display: flex; gap: 8px; }
+.vt-sync-row input {
+  flex: 1; height: 34px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg);
+  color: #fff; padding: 0 10px; font-size: 12.5px; outline: none; font-family: var(--f-mono);
+}
+.vt-sync-row input:focus { border-color: #5865f2; }
+.vt-source-pill {
+  display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 4px;
+  font-family: var(--f-mono); font-size: 10.5px; font-weight: 600;
+  border: 1px solid rgba(45,212,191,.35); background: rgba(45,212,191,.1); color: var(--teal);
+}
+
 /* Clean Empty States (Zero Mock Data) */
 .empty-box {
   padding: 28px 20px; border: 1px dashed var(--line); border-radius: 8px; background: var(--bg);

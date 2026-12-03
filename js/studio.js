@@ -145,9 +145,10 @@
     discordMembers: [],
     discordSource: '',
     discordGuildLive: null,
+    valotracker: { totalDiscord: 0, totalRanked: 0, ultima: null, distribution: [], jugadores: [] },
     token: localStorage.getItem('vants.token') || '',
     user: {
-      handle: 'Jugador', tag: '#VANTS', rank: 'Sin clasificar', rankTier: 0, rankRr: 0, peakRank: 'Sin registro',
+      handle: 'Jugador', tag: '#VANTS', rank: 'Sin clasificar', rankTier: 0, rankRr: 0, rankSource: '', discordId: '', peakRank: 'Sin registro',
       team: 'Sin equipo', region: 'Sin definir', mainRole: 'Sin rol',
       bio: 'Completa tu perfil competitivo desde Editar perfil.',
       role: 'JUGADOR', avatar: null, color: '#ef233c',
@@ -363,6 +364,83 @@
   }
   syncDiscordWidget(state.discordServer.guildId);
 
+  // ---------- Live ValoTracker Sync (roles de VALORANT desde Discord → VANTS TRACK) ----------
+  async function syncValotracker() {
+    try {
+      const res = await fetch('/api/valotracker');
+      const ct = res.headers.get('content-type') || '';
+      if (res.ok && ct.includes('application/json')) {
+        const data = await res.json();
+        if (data?.ok) {
+          state.valotracker = data;
+          render();
+          return data;
+        }
+      }
+    } catch {}
+    // Fallback for localhost without Worker: query public int.vants.cc directly
+    try {
+      const [r1, r2] = await Promise.all([
+        fetch('https://int.vants.cc/valorant/ranking').then((r) => (r.ok ? r.json() : null)).catch(() => null),
+        fetch('https://int.vants.cc/valorant/estado').then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      ]);
+      if (r1?.ok || r2?.ok) {
+        state.valotracker = {
+          ok: true,
+          totalDiscord: r2?.ultima?.miembros || 0,
+          totalRanked: r2?.ultima?.con_rango || 0,
+          ultima: r2?.ultima || null,
+          distribution: [],
+          jugadores: (r1?.jugadores || []).map((j, idx) => ({
+            pos: idx + 1,
+            pid: j.pid,
+            player: j.nick,
+            avatar: j.avatar || null,
+            tier_id: Number(j.tier_id) || 0,
+            tier: j.tier || 'Sin clasificar',
+            icon: `assets/ranks/${Number(j.tier_id) || 0}.png`,
+            region: j.region ? String(j.region).toUpperCase() : 'LATAM',
+            actualizado: j.actualizado || null,
+            fuente: 'ValoTracker',
+          })),
+        };
+        render();
+      }
+    } catch {}
+    return null;
+  }
+  syncValotracker();
+
+  function getMergedRanking() {
+    const out = [];
+    const seen = new Set();
+    for (const j of (state.valotracker?.jugadores || [])) {
+      const k = String(j.player || '').toLowerCase();
+      if (!k || seen.has(k)) continue;
+      seen.add(k);
+      out.push({
+        pos: out.length + 1,
+        player: j.player,
+        team: j.region || 'LATAM',
+        tier: j.tier,
+        tier_id: j.tier_id,
+        icon: j.icon,
+        avatar: j.avatar,
+        rr: j.tier_id * 100,
+        wr: 'ValoTracker',
+        color: getRankMeta(j.tier_id).color,
+        fuente: 'ValoTracker',
+      });
+    }
+    for (const r of (state.leaderboard || [])) {
+      const k = String(r.player || '').toLowerCase();
+      if (!k || seen.has(k)) continue;
+      seen.add(k);
+      out.push({ ...r, pos: out.length + 1 });
+    }
+    return out;
+  }
+
   let staticDbCache = null;
   function getStaticDb() {
     if (!staticDbCache) {
@@ -401,11 +479,13 @@
       if (body.rankTier !== undefined) {
         u.rankTier = Math.max(0, Math.min(27, Number(body.rankTier) || 0));
         if (body.rankRr !== undefined) u.rankRr = Math.max(0, Math.min(9999, Number(body.rankRr) || 0));
-        u.rank = formatRankLabel(u.rankTier, u.rankRr);
+        u.rank = body.rank || formatRankLabel(u.rankTier, u.rankRr);
         if (u.rankTier > 0) u.peakRank = getRankMeta(u.rankTier).name;
       } else if (body.rank) {
         u.rank = String(body.rank).trim().slice(0, 32);
       }
+      if (body.rankSource !== undefined) u.rankSource = String(body.rankSource || '').trim().slice(0, 32);
+      if (body.discordId !== undefined) u.discordId = String(body.discordId || '').trim().slice(0, 24);
       if (body.peakRank) u.peakRank = String(body.peakRank).trim().slice(0, 36);
       if (body.team !== undefined) u.team = String(body.team).trim().slice(0, 32) || 'Sin equipo';
       if (body.region !== undefined) u.region = String(body.region).trim().slice(0, 32) || 'Sin definir';
@@ -798,9 +878,9 @@
         <h1 class="home-headline">Estadísticas e insights reales de tus partidas</h1>
         <div class="home-metrics-bar">
           <div class="home-metrics">
-            <div class="hm-item"><b>${state.leaderboard.length}</b><span>Jugadores en ranking</span></div>
+            <div class="hm-item"><b>${state.valotracker.totalRanked || getMergedRanking().length}</b><span>Con rango ValoTracker</span></div>
             <div class="hm-div"></div>
-            <div class="hm-item"><b>${state.matches.length}</b><span>Partidas registradas</span></div>
+            <div class="hm-item"><b>${state.valotracker.totalDiscord || state.discordMembers.length}</b><span>Miembros en Discord</span></div>
             <div class="hm-div"></div>
             <div class="hm-item">
               <div class="compliant-icons"><span>RIOT</span><span>EPIC</span><span>EA</span></div>
@@ -846,7 +926,11 @@
     if (!g) return '';
     const isRunning = state.playingGameId === g.id;
     const ctaTxt = isRunning ? 'Cerrar juego' : g.status === 'installed' ? 'Jugar ahora' : 'Conectar juego';
-    const top3 = state.leaderboard.slice(0, 3);
+    const mergedRank = getMergedRanking();
+    const top3 = mergedRank.slice(0, 3);
+    const vt = state.valotracker || {};
+    const vtDist = vt.distribution || [];
+    const vtMax = Math.max(1, ...vtDist.map((d) => d.count));
     const gameMatches = state.matches.filter((m) => m.game === g.title);
     const st = computeMatchStats(gameMatches);
     const gameClips = state.clips.filter((c) => c.game === g.title).slice(0, 3);
@@ -883,9 +967,9 @@
             <button class="btn btn-outline js-open-clip">Subir clip</button>
           </div>
           <div class="tx-inline-stats">
-            <span><b>${state.leaderboard.length}</b> En ranking</span>
-            <span><b>${gameMatches.length}</b> Partidas registradas</span>
-            <span><b>${g.hours || 0}h</b> Registradas</span>
+            <span><b>${vt.totalRanked || mergedRank.length}</b> Con rango ValoTracker</span>
+            <span><b>${vt.totalDiscord || state.discordMembers.length}</b> En Discord</span>
+            <span><b>${gameMatches.length}</b> Partidas</span>
           </div>
         </div>
 
@@ -894,10 +978,15 @@
             ? top3.map((r, i) => `
               <div class="pod-card p${i + 1}">
                 <span class="pod-rank">#${r.pos}</span>
-                <span class="pod-region">${esc(r.team || 'Sin equipo')}</span>
-                <div class="pod-av" style="background:${r.color || '#ef233c'}">${esc(r.player.charAt(0).toUpperCase())}</div>
+                <span class="pod-region">${esc(r.fuente === 'ValoTracker' ? `${r.team || 'LATAM'} · ValoTracker` : (r.team || 'Sin equipo'))}</span>
+                <div class="pod-av" style="background:${r.color || '#ef233c'}">
+                  ${r.avatar ? `<img src="${esc(r.avatar)}" alt="${esc(r.player)}" style="width:100%;height:100%;object-fit:cover;border-radius:50%">` : esc(r.player.charAt(0).toUpperCase())}
+                </div>
                 <b>${esc(r.player)}</b>
-                <span class="pod-rr">${r.rr} RR</span>
+                <span class="pod-rr" style="display:inline-flex;align-items:center;gap:5px">
+                  ${r.icon ? `<img src="${r.icon}" alt="${esc(r.tier)}" style="width:18px;height:18px;object-fit:contain">` : ''}
+                  ${esc(r.fuente === 'ValoTracker' ? r.tier : `${r.rr} RR`)}
+                </span>
                 <button class="pod-foot" data-inspect-player="${esc(r.player)}">Ver perfil</button>
               </div>`).join('')
             : `<div class="empty-box" style="width:100%;max-width:420px;background:rgba(19,21,27,.86)">
@@ -934,6 +1023,27 @@
                    <button class="btn btn-outline btn-sm js-open-match">+ Registrar partida</button>
                  </div>`}
             <button class="card-foot-link" data-pseason="dashboard">Abrir Dashboard del perfil</button>
+          </div>
+
+          <div class="matte-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+              <div>
+                <h3>Rangos en Discord · ValoTracker</h3>
+                <p class="matte-sub" style="margin-top:4px">${vt.totalRanked || 0} de ${vt.totalDiscord || 0} miembros en VANTS Creators con rango verificado (sync cada 10 min).</p>
+              </div>
+              <span class="vt-source-pill">Fuente: ValoTracker</span>
+            </div>
+            ${vtDist.length
+              ? `<div class="vt-dist-list">
+                  ${vtDist.map((d) => `
+                    <div class="vt-dist-row">
+                      <div class="vt-dist-lbl"><img src="${d.icon}" alt="${esc(d.name)}"><span>${esc(d.name)}</span></div>
+                      <div class="vt-dist-bar"><i style="width:${Math.max(8, Math.round((d.count / vtMax) * 100))}%;background:${d.color}"></i></div>
+                      <span class="vt-dist-n">${d.count}</span>
+                    </div>`).join('')}
+                </div>`
+              : `<div class="empty-box"><b>Sincronizando ValoTracker...</b><p>Los rangos reales de tu servidor de Discord se muestran aquí automáticamente.</p></div>`}
+            <button class="card-foot-link js-open-rank-picker">Sincronizar mi rango por Discord ID</button>
           </div>
 
           <div class="matte-card">
@@ -1171,7 +1281,7 @@
               </div>
               <div>
                 <b style="font-size:18px;display:block;color:${rankMeta.tier > 0 ? '#fff' : 'var(--tx-2)'}">${esc(p.rank)}</b>
-                <span style="font-size:12px;color:var(--tx-3)">${rankMeta.tier > 0 ? `${esc(rankMeta.division)} · VALORANT Oficial` : 'Selecciona tu rango real de VALORANT'}</span>
+                <span style="font-size:12px;color:var(--tx-3)">${isMe && state.user.rankSource === 'ValoTracker' ? 'Fuente: ValoTracker · Discord' : (rankMeta.tier > 0 ? `${esc(rankMeta.division)} · VALORANT Oficial` : 'Sincroniza desde ValoTracker o elige tu rango')}</span>
               </div>
             </div>
             <div class="rr-track"><div class="rr-fill" style="width:${p.rrPct}%;background:linear-gradient(90deg, ${rankMeta.color}, #2dd4bf)"></div></div>
@@ -1451,25 +1561,27 @@
 
           <div class="matte-card">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
-              <h3>Tabla Ranked del Circuito</h3>
+              <h3>Tabla Ranked · ValoTracker & Circuito</h3>
               <button class="btn btn-outline btn-sm js-open-rank">+ Agregar jugador</button>
             </div>
-            ${state.leaderboard.length
-              ? `<table class="stat-table">
-                  <thead><tr><th>#</th><th>Jugador</th><th>Equipo</th><th>WR</th><th>RR</th><th></th></tr></thead>
-                  <tbody>
-                    ${state.leaderboard.map((r) => `
-                      <tr>
-                        <td style="font-family:var(--f-mono);color:var(--red);font-weight:700">#${r.pos}</td>
-                        <td style="color:#fff;font-weight:500">${esc(r.player)}</td>
-                        <td>${esc(r.team)}</td>
-                        <td>${esc(r.wr)}</td>
-                        <td style="font-family:var(--f-mono);color:var(--teal);font-weight:600">${r.rr}</td>
-                        <td style="text-align:right"><button class="btn btn-outline btn-sm" data-inspect-player="${esc(r.player)}">Ver perfil</button></td>
-                      </tr>`).join('')}
-                  </tbody>
-                </table>`
-              : `<div class="empty-box"><b>Tabla Ranked vacía</b><p>Aún no hay jugadores registrados en la clasificación.</p></div>`}
+            ${(() => {
+              const rk = getMergedRanking();
+              return rk.length
+                ? `<table class="stat-table">
+                    <thead><tr><th>#</th><th>Jugador</th><th>Rango / Equipo</th><th>Fuente</th><th></th></tr></thead>
+                    <tbody>
+                      ${rk.map((r) => `
+                        <tr>
+                          <td style="font-family:var(--f-mono);color:var(--red);font-weight:700">#${r.pos}</td>
+                          <td style="color:#fff;font-weight:500">${esc(r.player)}</td>
+                          <td><span style="display:inline-flex;align-items:center;gap:6px">${r.icon ? `<img src="${r.icon}" alt="${esc(r.tier)}" style="width:18px;height:18px;object-fit:contain">` : ''}${esc(r.tier || r.team)}</span></td>
+                          <td><span class="vt-source-pill">${esc(r.fuente || `${r.rr} RR`)}</span></td>
+                          <td style="text-align:right"><button class="btn btn-outline btn-sm" data-inspect-player="${esc(r.player)}">Ver perfil</button></td>
+                        </tr>`).join('')}
+                    </tbody>
+                  </table>`
+                : `<div class="empty-box"><b>Tabla Ranked vacía</b><p>Aún no hay jugadores registrados en la clasificación.</p></div>`;
+            })()}
           </div>
         </div>
       </div>`;
@@ -1589,25 +1701,27 @@
 
         <div class="matte-card">
           <div style="display:flex;justify-content:space-between;align-items:center">
-            <h3>Tabla Ranked</h3>
+            <h3>Tabla Ranked · ValoTracker</h3>
             <button class="btn btn-outline btn-sm js-open-rank">+ Agregar</button>
           </div>
-          ${state.leaderboard.length
-            ? `<table class="stat-table">
-                <thead><tr><th>#</th><th>Jugador</th><th>Equipo</th><th>WR</th><th>RR</th><th></th></tr></thead>
-                <tbody>
-                  ${state.leaderboard.map((r) => `
-                    <tr>
-                      <td style="font-family:var(--f-mono);color:var(--red);font-weight:700">#${r.pos}</td>
-                      <td style="color:#fff;font-weight:500">${esc(r.player)}</td>
-                      <td>${esc(r.team)}</td>
-                      <td>${esc(r.wr)}</td>
-                      <td style="font-family:var(--f-mono);color:var(--teal);font-weight:600">${r.rr}</td>
-                      <td style="text-align:right"><button class="btn btn-outline btn-sm" data-inspect-player="${esc(r.player)}">Perfil</button></td>
-                    </tr>`).join('')}
-                </tbody>
-              </table>`
-            : `<div class="empty-box"><b>Sin jugadores en el ranking</b><p>Agrega jugadores reales para construir la tabla Ranked.</p></div>`}
+          ${(() => {
+            const rk = getMergedRanking();
+            return rk.length
+              ? `<table class="stat-table">
+                  <thead><tr><th>#</th><th>Jugador</th><th>Rango</th><th>Fuente</th><th></th></tr></thead>
+                  <tbody>
+                    ${rk.map((r) => `
+                      <tr>
+                        <td style="font-family:var(--f-mono);color:var(--red);font-weight:700">#${r.pos}</td>
+                        <td style="color:#fff;font-weight:500">${esc(r.player)}</td>
+                        <td><span style="display:inline-flex;align-items:center;gap:6px">${r.icon ? `<img src="${r.icon}" alt="${esc(r.tier)}" style="width:18px;height:18px;object-fit:contain">` : ''}${esc(r.tier || r.team)}</span></td>
+                        <td><span class="vt-source-pill">${esc(r.fuente || `${r.rr} RR`)}</span></td>
+                        <td style="text-align:right"><button class="btn btn-outline btn-sm" data-inspect-player="${esc(r.player)}">Perfil</button></td>
+                      </tr>`).join('')}
+                  </tbody>
+                </table>`
+              : `<div class="empty-box"><b>Sin jugadores en el ranking</b><p>Agrega jugadores reales para construir la tabla Ranked.</p></div>`;
+          })()}
         </div>
       </div>
 
@@ -2029,15 +2143,18 @@
         </div>` : ''}
 
         <div>
-          <div class="comm-group-ttl">Tabla Ranked</div>
-          ${state.leaderboard.length
-            ? state.leaderboard.slice(0, 6).map((r) => `
-              <button class="comm-btn" data-inspect-player="${esc(r.player)}">
-                <span style="width:8px;height:8px;border-radius:50%;background:var(--teal)"></span>
-                <span style="color:#fff">${esc(r.player)}</span>
-                <span style="margin-left:auto;font-family:var(--f-mono);font-size:11px;color:var(--tx-3)">${r.rr}</span>
-              </button>`).join('')
-            : `<p style="font-size:12px;color:var(--tx-3);padding:8px 10px">Sin jugadores en el ranking.</p>`}
+          <div class="comm-group-ttl">Tabla Ranked · ValoTracker</div>
+          ${(() => {
+            const rk = getMergedRanking();
+            return rk.length
+              ? rk.slice(0, 6).map((r) => `
+                <button class="comm-btn" data-inspect-player="${esc(r.player)}">
+                  ${r.icon ? `<img src="${r.icon}" alt="${esc(r.tier)}" style="width:16px;height:16px;object-fit:contain">` : '<span style="width:8px;height:8px;border-radius:50%;background:var(--teal)"></span>'}
+                  <span style="color:#fff">${esc(r.player)}</span>
+                  <span style="margin-left:auto;font-family:var(--f-mono);font-size:11px;color:var(--teal)">${esc(r.fuente === 'ValoTracker' ? r.tier : r.rr)}</span>
+                </button>`).join('')
+              : `<p style="font-size:12px;color:var(--tx-3);padding:8px 10px">Sin jugadores en el ranking.</p>`;
+          })()}
         </div>
       </aside>
     </div>`;
@@ -2089,7 +2206,17 @@
       <div class="modal-bg js-close-modal">
         <form class="modal-box" id="rank-picker-form" style="width:min(540px,100%)">
           <h3>Rango competitivo oficial · VALORANT</h3>
-          <p>Selecciona tu rango real de VALORANT (Hierro 1 hasta Radiante) y tus puntos RR actuales.</p>
+          <p>Sincroniza tu rango real directamente desde los roles de <b>ValoTracker</b> en Discord o selecciónalo manualmente.</p>
+          <div class="vt-sync-box">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+              <b style="font-size:12.5px;color:#fff">Sincronizar con ValoTracker (VANTS Creators Discord)</b>
+              <span class="vt-source-pill">En vivo · D1</span>
+            </div>
+            <div class="vt-sync-row">
+              <input id="vt-discord-id" value="${esc(state.user.discordId || '')}" placeholder="Tu Discord ID (ej. 1532612429295521930)">
+              <button type="button" class="btn btn-discord btn-sm js-sync-vt-id">Sincronizar</button>
+            </div>
+          </div>
           <div class="av-modal-preview">
             <div class="rank-gem val-emblem" style="border-color:${selMeta.color}66;box-shadow:0 0 20px ${selMeta.color}30">
               <img src="${selMeta.icon}" alt="${esc(selMeta.name)}">
@@ -2587,9 +2714,35 @@
       toast(`ID copiado: ${name}`);
       return;
     }
+    if (t.closest('.js-sync-vt-id')) {
+      const id = ($('#vt-discord-id')?.value || '').trim();
+      if (!/^\d{15,22}$/.test(id)) { toast('Ingresa un Discord ID numérico válido'); return; }
+      try {
+        const res = await fetch(`/api/valotracker/lookup?discordId=${encodeURIComponent(id)}`);
+        const data = await res.json();
+        if (!res.ok || !data.ok) { toast(data.error || 'No se encontró ese Discord ID'); return; }
+        const tier = Number(data.tier_id) || 0;
+        const d = await api('/api/profile/update', {
+          rankTier: tier,
+          rankRr: 0,
+          rank: data.tier || formatRankLabel(tier, 0),
+          peakRank: tier > 0 ? (data.tier || getRankMeta(tier).name) : 'Sin registro',
+          region: data.region || state.user.region,
+          rankSource: 'ValoTracker',
+          discordId: id,
+        });
+        state.user = d.user;
+        saveUserLocally(d.user);
+        state.rankDraft = null;
+        state.modal = null;
+        toast(`Rango sincronizado desde ValoTracker: ${d.user.rank}`);
+        render();
+      } catch { toast('Error al consultar ValoTracker'); }
+      return;
+    }
     const ip = t.closest('[data-inspect-player]');
     if (ip) {
-      const found = state.leaderboard.find((x) => x.player === ip.dataset.inspectPlayer);
+      const found = getMergedRanking().find((x) => x.player === ip.dataset.inspectPlayer);
       state.viewedPlayer = found || null;
       state.page = 'profile';
       state.profileSeason = 's4';
