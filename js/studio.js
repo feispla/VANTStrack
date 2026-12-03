@@ -33,16 +33,16 @@
   ];
   const AVATAR_COLORS = ['#ef233c', '#2dd4bf', '#7c3aed', '#3b82f6', '#f5a623'];
 
-  // Official 8 vertical game posters extracted from user reference artwork
+  // Official 8 vertical HD (600x800 / 600x900) game posters
   const POSTER_ART = {
-    g_lol: { art: 'assets/poster-lol.jpg', tint: 'none' },
-    g_cs2: { art: 'assets/poster-cs2.jpg', tint: 'none' },
-    g_valorant: { art: 'assets/poster-val.jpg', tint: 'none' },
-    g_tft: { art: 'assets/poster-tft.jpg', tint: 'none' },
-    g_apex: { art: 'assets/poster-apex.jpg', tint: 'none' },
-    g_fortnite: { art: 'assets/poster-fortnite.jpg', tint: 'none' },
-    g_tarkov: { art: 'assets/poster-tarkov.jpg', tint: 'none' },
-    g_destiny2: { art: 'assets/poster-destiny2.jpg', tint: 'none' },
+    g_lol: { art: 'assets/poster-lol.jpg?v=hd', tint: 'none' },
+    g_cs2: { art: 'assets/poster-cs2.jpg?v=hd', tint: 'none' },
+    g_valorant: { art: 'assets/poster-val.jpg?v=hd', tint: 'none' },
+    g_tft: { art: 'assets/poster-tft.jpg?v=hd', tint: 'none' },
+    g_apex: { art: 'assets/poster-apex.jpg?v=hd', tint: 'none' },
+    g_fortnite: { art: 'assets/poster-fortnite.jpg?v=hd', tint: 'none' },
+    g_tarkov: { art: 'assets/poster-tarkov.jpg?v=hd', tint: 'none' },
+    g_destiny2: { art: 'assets/poster-destiny2.jpg?v=hd', tint: 'none' },
   };
 
   // Curated Astro-style Integrations / Adapters / Plugins catalog (no fictional counts)
@@ -771,15 +771,15 @@
         <div class="latest-head"><b>Lo más reciente</b> Explora mapas, agentes y herramientas de VANTS TRACK.</div>
         <div class="latest-grid">
           <button class="latest-card" data-pseason="s4">
-            <img src="assets/latest-1.jpg" alt="Guía de mapas y rendimiento">
+            <img src="assets/latest-1.jpg?v=hd" alt="Guía de mapas y rendimiento">
             <div class="latest-cap"><small>Estadísticas</small><b>Analiza tu rendimiento por mapa</b></div>
           </button>
           <button class="latest-card" data-pseason="integrations">
-            <img src="assets/latest-2.jpg" alt="Overlays e integraciones">
+            <img src="assets/latest-2.jpg?v=hd" alt="Overlays e integraciones">
             <div class="latest-cap"><small>Integraciones</small><b>Overlays y adaptadores en vivo</b></div>
           </button>
           <button class="latest-card" data-pseason="clips">
-            <img src="assets/latest-3.jpg" alt="Clips y jugadas">
+            <img src="assets/latest-3.jpg?v=hd" alt="Clips y jugadas">
             <div class="latest-cap"><small>VANTS Clipper</small><b>Guarda y comparte tus mejores jugadas</b></div>
           </button>
         </div>
