@@ -1071,6 +1071,24 @@ const NATIVE_OAUTH_PROVIDERS = {
   },
 };
 
+function hasYouTubeBridge(env) {
+  return Boolean(env.INT_SERVICE && env.TRACK_INT_BRIDGE_SECRET);
+}
+
+async function exchangeYouTubeTokenViaBridge(env, payload) {
+  const r = await env.INT_SERVICE.fetch('https://int.vants.cc/youtube/internal/token', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      'x-vants-bridge': env.TRACK_INT_BRIDGE_SECRET,
+    },
+    body: JSON.stringify(payload),
+  });
+  const d = await r.json().catch(() => ({}));
+  return { ok: r.ok, status: r.status, data: d };
+}
+
 function buildLinkerStatus(env, origin) {
   const out = {
     discord: {
@@ -1079,12 +1097,16 @@ function buildLinkerStatus(env, origin) {
     },
   };
   for (const [k, cfg] of Object.entries(NATIVE_OAUTH_PROVIDERS)) {
-    const ready = cfg.type === 'openid' ? true : Boolean(cfg.clientId(env) && cfg.clientSecret(env));
+    const useYtBridge = k === 'youtube' && !cfg.clientSecret(env) && hasYouTubeBridge(env);
+    const ready = cfg.type === 'openid'
+      ? true
+      : Boolean(cfg.clientId(env) && (cfg.clientSecret(env) || useYtBridge));
     out[k] = {
       ready,
       type: cfg.type,
       clientId: cfg.type === 'oauth2' ? (cfg.clientId(env) || null) : null,
-      redirectUri: `${origin}/api/link/${k}/callback`,
+      redirectUri: useYtBridge ? 'https://int.vants.cc/youtube/callback' : `${origin}/api/link/${k}/callback`,
+      via: useYtBridge ? 'vants-integraciones' : undefined,
     };
   }
   return out;
@@ -1283,18 +1305,20 @@ async function handleNativeLinker(request, env, url, provider, action) {
 
     const cid = cfg.clientId(env);
     const csec = cfg.clientSecret(env);
-    if (!cid || !csec) {
+    const useYtBridge = provider === 'youtube' && !csec && hasYouTubeBridge(env);
+    if (!cid || (!csec && !useYtBridge)) {
       return Response.redirect(`${url.origin}/?link_setup=${encodeURIComponent(provider)}#perfil/cuentas`, 302);
     }
 
-    const nonce = randomHex(16);
+    const nonce = useYtBridge ? `vt_${randomHex(16)}` : randomHex(16);
+    const effectiveRedirect = useYtBridge ? 'https://int.vants.cc/youtube/callback' : redirectUri;
     const verifier = cfg.pkce ? randomHex(32) : null;
-    const stateCookieVal = await signSession({ id: sess.id, provider, nonce, verifier, exp: Date.now() + 600_000 }, env);
+    const stateCookieVal = await signSession({ id: sess.id, provider, nonce, verifier, redirectUri: effectiveRedirect, exp: Date.now() + 600_000 }, env);
 
     const authUrl = new URL(cfg.authorize);
     authUrl.searchParams.set('client_id', cid);
     authUrl.searchParams.set('response_type', 'code');
-    authUrl.searchParams.set('redirect_uri', redirectUri);
+    authUrl.searchParams.set('redirect_uri', effectiveRedirect);
     authUrl.searchParams.set('scope', effectiveScope);
     authUrl.searchParams.set('state', nonce);
     if (verifier) {
@@ -1367,39 +1391,59 @@ async function handleNativeLinker(request, env, url, provider, action) {
 
   const cid = cfg.clientId(env);
   const csec = cfg.clientSecret(env);
-  if (!cid || !csec) {
+  const useYtBridge = provider === 'youtube' && !csec && hasYouTubeBridge(env);
+  if (!cid || (!csec && !useYtBridge)) {
     return Response.redirect(`${url.origin}/?link_setup=${encodeURIComponent(provider)}#perfil/cuentas`, 302);
   }
 
   try {
-    const body = new URLSearchParams({
-      grant_type: 'authorization_code',
-      code,
-      redirect_uri: redirectUri,
-    });
-    if (cfg.sendScopeInToken && effectiveScope) {
-      body.set('scope', effectiveScope);
-    }
-    const headers = {
-      'Content-Type': 'application/x-www-form-urlencoded',
-      Accept: 'application/json',
-    };
-    if (cfg.basicAuth) {
-      // RFC 6749 §2.3: use HTTP Basic ONLY (never duplicate client_id/client_secret in body)
-      headers.Authorization = 'Basic ' + btoa(`${cid}:${csec}`);
-    } else {
-      body.set('client_id', cid);
-      body.set('client_secret', csec);
-    }
-    if (st.verifier) body.set('code_verifier', st.verifier);
+    let tokResOk = false;
+    let tokStatus = 500;
+    let tok = {};
 
-    const tokRes = await fetch(cfg.token, { method: 'POST', headers, body: body.toString() });
-    const tok = await tokRes.json().catch(() => ({}));
-    if (!tokRes.ok || !tok.access_token) {
+    if (useYtBridge) {
+      const br = await exchangeYouTubeTokenViaBridge(env, {
+        grant_type: 'authorization_code',
+        code,
+        redirect_uri: st.redirectUri || 'https://int.vants.cc/youtube/callback',
+        code_verifier: st.verifier || undefined,
+      });
+      tokResOk = br.ok;
+      tokStatus = br.status;
+      tok = br.data || {};
+    } else {
+      const body = new URLSearchParams({
+        grant_type: 'authorization_code',
+        code,
+        redirect_uri: st.redirectUri || redirectUri,
+      });
+      if (cfg.sendScopeInToken && effectiveScope) {
+        body.set('scope', effectiveScope);
+      }
+      const headers = {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        Accept: 'application/json',
+      };
+      if (cfg.basicAuth) {
+        // RFC 6749 §2.3: use HTTP Basic ONLY (never duplicate client_id/client_secret in body)
+        headers.Authorization = 'Basic ' + btoa(`${cid}:${csec}`);
+      } else {
+        body.set('client_id', cid);
+        body.set('client_secret', csec);
+      }
+      if (st.verifier) body.set('code_verifier', st.verifier);
+
+      const tokRes = await fetch(cfg.token, { method: 'POST', headers, body: body.toString() });
+      tokResOk = tokRes.ok;
+      tokStatus = tokRes.status;
+      tok = await tokRes.json().catch(() => ({}));
+    }
+
+    if (!tokResOk || !tok.access_token) {
       console.error(JSON.stringify({
         tipo: 'oauth_token_err',
         provider,
-        status: tokRes.status,
+        status: tokStatus,
         error: tok.errorCode || tok.error || null,
         correctiveAction: tok.correctiveAction || null,
         hasContinuation: Boolean(tok.continuation),
@@ -1425,7 +1469,7 @@ async function handleNativeLinker(request, env, url, provider, action) {
           actionLabel: tok.correctiveAction,
         });
       }
-      const codeErr = String(tok.errorCode || tok.error || tokRes.status).split('.').pop();
+      const codeErr = String(tok.errorCode || tok.error || tokStatus).split('.').pop();
       return Response.redirect(`${url.origin}/?link_err=${encodeURIComponent(provider + '_' + codeErr)}#perfil/cuentas`, 302);
     }
 
@@ -1715,31 +1759,47 @@ async function saveYouTubeOAuth(env, discordId, { channelId, channelHandle, refr
 async function getYouTubeAccessToken(env, discordId) {
   const cid = env.GOOGLE_CLIENT_ID || '238603325169-k1kv9sd18gj09skun2570etpdnnkqj5b.apps.googleusercontent.com';
   const csec = env.GOOGLE_CLIENT_SECRET || '';
-  if (!cid || !csec) throw new Error('falta_google_client_secret');
+  const useBridge = !csec && hasYouTubeBridge(env);
+  if (!cid || (!csec && !useBridge)) throw new Error('falta_google_client_secret');
   if (!env.DB) throw new Error('db_no_disponible');
   await ensureYouTubeOAuthTable(env.DB);
   const row = await env.DB.prepare('SELECT refresh_enc, scope FROM track_youtube_oauth WHERE discord_id = ?').bind(String(discordId)).first();
   if (!row?.refresh_enc) throw new Error('youtube_no_conectado');
   const rt = await ytDecrypt(env, row.refresh_enc);
-  const r = await fetch('https://oauth2.googleapis.com/token', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      client_id: cid,
-      client_secret: csec,
-      grant_type: 'refresh_token',
-      refresh_token: rt,
-    }).toString(),
-  });
-  const d = await r.json().catch(() => ({}));
-  if (!r.ok || !d.access_token) throw new Error(d.error === 'invalid_grant' ? 'youtube_reconectar' : `google_token_${r.status}`);
+  let ok = false;
+  let status = 500;
+  let d = {};
+  if (useBridge) {
+    const br = await exchangeYouTubeTokenViaBridge(env, { grant_type: 'refresh_token', refresh_token: rt });
+    ok = br.ok;
+    status = br.status;
+    d = br.data || {};
+  } else {
+    const r = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        client_id: cid,
+        client_secret: csec,
+        grant_type: 'refresh_token',
+        refresh_token: rt,
+      }).toString(),
+    });
+    ok = r.ok;
+    status = r.status;
+    d = await r.json().catch(() => ({}));
+  }
+  if (!ok || !d.access_token) throw new Error(d.error === 'invalid_grant' ? 'youtube_reconectar' : `google_token_${status}`);
   return { accessToken: d.access_token, scope: row.scope || '' };
 }
 
 async function handleYouTubeAutoConfig(request, env) {
   const cookies = parseCookies(request.headers.get('Cookie') || '');
   const sess = await verifySession(cookies[SESSION_COOKIE], env);
-  const oauthConfigured = Boolean((env.GOOGLE_CLIENT_ID || '238603325169-k1kv9sd18gj09skun2570etpdnnkqj5b.apps.googleusercontent.com') && env.GOOGLE_CLIENT_SECRET);
+  const oauthConfigured = Boolean(
+    (env.GOOGLE_CLIENT_ID || '238603325169-k1kv9sd18gj09skun2570etpdnnkqj5b.apps.googleusercontent.com') &&
+    (env.GOOGLE_CLIENT_SECRET || hasYouTubeBridge(env))
+  );
 
   if (request.method === 'GET') {
     if (!sess || !env.DB) {
