@@ -293,10 +293,272 @@ async function fetchGuildSnapshot(env, guildId) {
   };
 }
 
+// ---------- Discord OAuth2 + HMAC-SHA256 Signed Session Cookies ----------
+const SESSION_COOKIE = 'vt_session';
+const STATE_COOKIE = 'vt_oauth_state';
+const SESSION_TTL_SEC = 60 * 60 * 24 * 30; // 30 days
+
+function parseCookies(header) {
+  const out = {};
+  if (!header) return out;
+  for (const part of header.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx <= 0) continue;
+    const k = part.slice(0, idx).trim();
+    const v = part.slice(idx + 1).trim();
+    try { out[k] = decodeURIComponent(v); } catch { out[k] = v; }
+  }
+  return out;
+}
+
+function b64uEncode(bytes) {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function b64uDecode(str) {
+  const pad = '='.repeat((4 - (str.length % 4)) % 4);
+  const bin = atob(str.replace(/-/g, '+').replace(/_/g, '/') + pad);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+function randomHex(nBytes = 16) {
+  const buf = new Uint8Array(nBytes);
+  crypto.getRandomValues(buf);
+  return [...buf].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function getHmacKey(env) {
+  const secret = env.SESSION_SECRET || env.DISCORD_CLIENT_SECRET || env.DISCORD_BOT_TOKEN || 'vants-track-fallback';
+  return crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign', 'verify']
+  );
+}
+
+async function signSession(payload, env) {
+  const key = await getHmacKey(env);
+  const data = b64uEncode(new TextEncoder().encode(JSON.stringify(payload)));
+  const sigBuf = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(data));
+  return `${data}.${b64uEncode(new Uint8Array(sigBuf))}`;
+}
+
+async function verifySession(token, env) {
+  if (!token || !token.includes('.')) return null;
+  const [data, sig] = token.split('.');
+  if (!data || !sig) return null;
+  try {
+    const key = await getHmacKey(env);
+    const ok = await crypto.subtle.verify('HMAC', key, b64uDecode(sig), new TextEncoder().encode(data));
+    if (!ok) return null;
+    const payload = JSON.parse(new TextDecoder().decode(b64uDecode(data)));
+    if (!payload?.id || (payload.exp && Date.now() > payload.exp)) return null;
+    return payload;
+  } catch {
+    return null;
+  }
+}
+
+function cookieStr(name, value, maxAgeSec) {
+  return `${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAgeSec}`;
+}
+
+function jsonNoStore(data, status = 200, extraHeaders = {}) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+      ...extraHeaders,
+    },
+  });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const defaultGuildId = env.DISCORD_GUILD_ID || '1546641331927908472';
+    const clientId = env.DISCORD_CLIENT_ID || '1564805627979632730';
+    const redirectUri = `${url.origin}/api/auth/discord/callback`;
+    const oauthConfigured = Boolean(clientId && env.DISCORD_CLIENT_SECRET);
+
+    // 0A. Discord OAuth2 Login Redirect
+    if (url.pathname === '/api/auth/discord/login' && request.method === 'GET') {
+      if (!oauthConfigured) {
+        return Response.redirect(`${url.origin}/?auth_setup=1#perfil`, 302);
+      }
+      const oauthState = randomHex(16);
+      const authUrl = new URL('https://discord.com/oauth2/authorize');
+      authUrl.searchParams.set('client_id', clientId);
+      authUrl.searchParams.set('response_type', 'code');
+      authUrl.searchParams.set('redirect_uri', redirectUri);
+      authUrl.searchParams.set('scope', 'identify');
+      authUrl.searchParams.set('state', oauthState);
+      return new Response(null, {
+        status: 302,
+        headers: {
+          Location: authUrl.toString(),
+          'Set-Cookie': cookieStr(STATE_COOKIE, oauthState, 600),
+          'Cache-Control': 'no-store',
+        },
+      });
+    }
+
+    // 0B. Discord OAuth2 Callback
+    if (url.pathname === '/api/auth/discord/callback' && request.method === 'GET') {
+      if (!oauthConfigured) {
+        return Response.redirect(`${url.origin}/?auth_setup=1#perfil`, 302);
+      }
+      const errParam = url.searchParams.get('error');
+      if (errParam) {
+        return Response.redirect(`${url.origin}/?discord_error=${encodeURIComponent(errParam)}#perfil`, 302);
+      }
+      const code = url.searchParams.get('code');
+      const returnedState = url.searchParams.get('state');
+      const cookies = parseCookies(request.headers.get('Cookie') || '');
+      if (!code || !returnedState || !cookies[STATE_COOKIE] || cookies[STATE_COOKIE] !== returnedState) {
+        return Response.redirect(`${url.origin}/?discord_error=invalid_state#perfil`, 302);
+      }
+
+      try {
+        const body = new URLSearchParams({
+          client_id: clientId,
+          client_secret: env.DISCORD_CLIENT_SECRET,
+          grant_type: 'authorization_code',
+          code,
+          redirect_uri: redirectUri,
+        });
+        const tokRes = await fetch('https://discord.com/api/v10/oauth2/token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: body.toString(),
+        });
+        if (!tokRes.ok) {
+          return Response.redirect(`${url.origin}/?discord_error=token_exchange_failed#perfil`, 302);
+        }
+        const tok = await tokRes.json();
+        const meRes = await fetch('https://discord.com/api/v10/users/@me', {
+          headers: { Authorization: `Bearer ${tok.access_token}` },
+        });
+        if (!meRes.ok) {
+          return Response.redirect(`${url.origin}/?discord_error=user_fetch_failed#perfil`, 302);
+        }
+        const me = await meRes.json();
+        const uid = String(me.id);
+        const avatarUrl = me.avatar
+          ? `https://cdn.discordapp.com/avatars/${uid}/${me.avatar}.png?size=256`
+          : `https://cdn.discordapp.com/embed/avatars/${Number(BigInt(uid) >> 22n) % 6}.png`;
+
+        const sessionToken = await signSession({
+          id: uid,
+          username: me.username,
+          displayName: me.global_name || me.username,
+          avatar: avatarUrl,
+          exp: Date.now() + SESSION_TTL_SEC * 1000,
+        }, env);
+
+        const headers = new Headers({
+          Location: `${url.origin}/?discord_login=ok#perfil/temporada-4`,
+          'Cache-Control': 'no-store',
+        });
+        headers.append('Set-Cookie', cookieStr(SESSION_COOKIE, sessionToken, SESSION_TTL_SEC));
+        headers.append('Set-Cookie', cookieStr(STATE_COOKIE, '', 0));
+        return new Response(null, { status: 302, headers });
+      } catch {
+        return Response.redirect(`${url.origin}/?discord_error=oauth_exception#perfil`, 302);
+      }
+    }
+
+    // 0C. Current Authenticated Discord User + Automatic Live ValoTracker Rank
+    if (url.pathname === '/api/auth/me' && request.method === 'GET') {
+      const cookies = parseCookies(request.headers.get('Cookie') || '');
+      const sess = await verifySession(cookies[SESSION_COOKIE], env);
+      if (!sess) {
+        return jsonNoStore({
+          authenticated: false,
+          oauthConfigured,
+          clientId,
+          redirectUri,
+          user: null,
+        });
+      }
+
+      const snap = await fetchGuildSnapshot(env, defaultGuildId);
+      const member = (snap.members || []).find((m) => String(m.id) === String(sess.id));
+      let rank = member?.rank || {
+        tier_id: 0,
+        division: null,
+        tier: 'Sin clasificar',
+        color: '#8b93a7',
+        icon: 'assets/ranks/0.png',
+        region: 'LATAM',
+        visto: null,
+        fuente: 'Discord',
+      };
+
+      if (!member && env.DB) {
+        const row = await env.DB.prepare(
+          'SELECT tier_id, division, region, visto FROM integ_valotracker WHERE discord_id = ? AND fuera = 0 LIMIT 1'
+        ).bind(sess.id).first().catch(() => null);
+        if (row?.tier_id != null) {
+          const tid = Number(row.tier_id) || 0;
+          const div = getDivByTier(tid);
+          rank = {
+            tier_id: tid,
+            division: row.division ?? null,
+            tier: buildTierLabel(tid, row.division),
+            color: div?.color || '#8b93a7',
+            icon: `assets/ranks/${tid}.png`,
+            region: row.region ? String(row.region).toUpperCase() : 'LATAM',
+            visto: row.visto || null,
+            fuente: 'ValoTracker',
+          };
+        }
+      }
+
+      return jsonNoStore({
+        authenticated: true,
+        oauthConfigured,
+        clientId,
+        redirectUri,
+        user: {
+          discordId: sess.id,
+          username: member?.username || sess.username,
+          displayName: member?.displayName || sess.displayName || sess.username,
+          avatar: member?.avatar || sess.avatar,
+          inGuild: Boolean(member),
+          guildName: snap.guild?.name || 'VANTS Creators',
+          role: member?.role || 'Miembro',
+          roles: member?.roles || [],
+          joinedAt: member?.joinedAt || null,
+          online: Boolean(member?.online),
+          rank,
+        },
+      });
+    }
+
+    // 0D. Logout (clears signed session cookie)
+    if (url.pathname === '/api/auth/logout' && (request.method === 'POST' || request.method === 'GET')) {
+      if (request.method === 'GET') {
+        return new Response(null, {
+          status: 302,
+          headers: {
+            Location: `${url.origin}/#tracker`,
+            'Set-Cookie': cookieStr(SESSION_COOKIE, '', 0),
+            'Cache-Control': 'no-store',
+          },
+        });
+      }
+      return jsonNoStore({ ok: true }, 200, {
+        'Set-Cookie': cookieStr(SESSION_COOKIE, '', 0),
+      });
+    }
 
     // 1. Live Automatic ValoTracker + Discord Ranking & Distribution (ALL Discord members)
     if (url.pathname === '/api/valotracker' && request.method === 'GET') {

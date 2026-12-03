@@ -7,7 +7,8 @@
     "enabled": true
   },
   "vars": {
-    "DISCORD_GUILD_ID": "1546641331927908472"
+    "DISCORD_GUILD_ID": "1546641331927908472",
+    "DISCORD_CLIENT_ID": "1564805627979632730"
   },
   "d1_databases": [
     {

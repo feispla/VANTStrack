@@ -21,6 +21,8 @@
     hash: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 9h14M5 15h14M10 4L8 20M16 4l-2 16"/></svg>',
     mic: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg>',
     camera: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>',
+    discord: '<svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg>',
+    logout: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>',
   };
 
   const AVATAR_PRESETS = [
@@ -145,6 +147,13 @@
     discordMembers: [],
     discordSource: '',
     discordGuildLive: null,
+    auth: {
+      checked: false,
+      authenticated: false,
+      oauthConfigured: false,
+      clientId: '1564805627979632730',
+      redirectUri: 'https://track.vants.cc/api/auth/discord/callback',
+    },
     valotracker: { totalDiscord: 0, totalRanked: 0, ultima: null, distribution: [], jugadores: [] },
     token: localStorage.getItem('vants.token') || '',
     user: {
@@ -487,6 +496,67 @@
   }
 
   syncDiscordWidget(state.discordServer.guildId);
+
+  // ---------- Live Discord OAuth2 Session Sync (/api/auth/me) ----------
+  async function syncAuthSession() {
+    try {
+      const sp = new URLSearchParams(window.location.search);
+      const loginOk = sp.get('discord_login') === 'ok';
+      const authSetup = sp.get('auth_setup') === '1';
+      const authErr = sp.get('discord_error');
+      if (loginOk || authSetup || authErr) {
+        history.replaceState(null, '', window.location.pathname + (window.location.hash || '#perfil/temporada-4'));
+      }
+
+      const res = await fetch('/api/auth/me', { credentials: 'same-origin' });
+      const ct = res.headers.get('content-type') || '';
+      if (res.ok && ct.includes('application/json')) {
+        const data = await res.json();
+        state.auth = {
+          checked: true,
+          authenticated: Boolean(data.authenticated),
+          oauthConfigured: Boolean(data.oauthConfigured),
+          clientId: data.clientId || state.auth.clientId,
+          redirectUri: data.redirectUri || state.auth.redirectUri,
+        };
+        if (data.authenticated && data.user) {
+          const u = data.user;
+          const rk = u.rank || {};
+          const tid = Number(rk.tier_id) || 0;
+          const tierName = rk.tier || 'Sin clasificar';
+          const hasCustomDataAvatar = typeof state.user.avatar === 'string' && state.user.avatar.startsWith('data:');
+          state.user = {
+            ...state.user,
+            handle: u.displayName || u.username || state.user.handle,
+            tag: u.username ? `@${u.username}` : '#DISCORD',
+            avatar: hasCustomDataAvatar ? state.user.avatar : (u.avatar || state.user.avatar),
+            team: u.guildName || 'VANTS Creators',
+            mainRole: u.role || state.user.mainRole || 'Miembro',
+            region: rk.region || state.user.region || 'LATAM',
+            rankTier: tid,
+            rankRr: 0,
+            rank: tierName,
+            peakRank: tid > 0 ? tierName : (state.user.peakRank || 'Sin registro'),
+            rankSource: tid > 0 ? 'ValoTracker' : 'Discord',
+            discordId: String(u.discordId),
+            discordUsername: u.username || '',
+            discordRoles: u.roles || [],
+            discordAuthed: true,
+          };
+          saveUserLocally(state.user);
+          if (loginOk) toast(`Sesión iniciada con Discord: ${state.user.handle} (${state.user.rank})`);
+        }
+        if (authSetup) {
+          state.modal = 'rank-picker';
+          toast('Falta agregar DISCORD_CLIENT_SECRET en Cloudflare para activar OAuth2');
+        } else if (authErr) {
+          toast(`No se pudo completar el login con Discord (${authErr})`);
+        }
+        render();
+      }
+    } catch {}
+  }
+  syncAuthSession();
 
   // ---------- Live ValoTracker Sync (roles de VALORANT desde Discord → VANTS TRACK) ----------
   async function syncValotracker() {
@@ -918,7 +988,10 @@
         </nav>
         <div class="header-right">
           <span class="live-badge"><i></i>${state.liveConnected ? 'EN VIVO' : state.staticMode ? 'ACTIVO' : 'LOCAL'}</span>
-          <button class="btn btn-outline btn-sm js-my-profile">${userAvatar} ${esc(state.user.handle)}</button>
+          ${state.auth.authenticated
+            ? `<button class="btn btn-outline btn-sm js-my-profile">${userAvatar} ${esc(state.user.handle)}</button>`
+            : `<button class="btn btn-discord btn-sm js-discord-login">${SVG.discord} Entrar con Discord</button>
+               <button class="btn btn-outline btn-sm js-my-profile">${userAvatar} ${esc(state.user.handle)}</button>`}
           <button class="btn btn-red btn-sm js-install-pwa">${SVG.win} Descargar</button>
         </div>
       </div>
@@ -2044,8 +2117,10 @@
 
           <div class="prof-actions">
             ${isMe
-              ? `<button class="btn btn-red btn-sm js-open-auth">Editar perfil</button>
-                 <button class="btn btn-discord btn-sm js-open-rank-picker">${state.user.discordId ? 'Discord vinculado' : 'Vincular Discord'}</button>
+              ? `${state.auth.authenticated
+                   ? `<button class="btn btn-outline btn-sm js-discord-logout">${SVG.logout} Cerrar sesión</button>`
+                   : `<button class="btn btn-discord btn-sm js-discord-login">${SVG.discord} Entrar con Discord</button>`}
+                 <button class="btn btn-red btn-sm js-open-auth">Editar perfil</button>
                  <button class="btn btn-outline btn-sm js-share-profile">Compartir</button>`
               : `${p.discordId ? `<button class="btn btn-discord btn-sm" data-claim-discord="${esc(p.discordId)}">Este soy yo · Vincular</button>` : ''}
                  <button class="btn btn-red btn-sm js-my-profile">Volver a mi perfil</button>
@@ -2431,8 +2506,21 @@
       html = `
       <div class="modal-bg js-close-modal">
         <div class="modal-box" style="width:min(560px,100%)">
-          <h3>Vincular perfil de Discord · Rango automático</h3>
-          <p>En <b>VANTS TRACK</b> los rangos de VALORANT son <b>100% automáticos</b> desde los roles de <b>ValoTracker</b> en VANTS Creators Discord. Elige tu usuario abajo o ingresa tu Discord ID.</p>
+          <h3>Iniciar sesión / Vincular con Discord</h3>
+          <p>Al iniciar sesión con <b>Discord</b>, tu perfil, avatar, roles y rango de <b>VALORANT (ValoTracker)</b> se sincronizan automáticamente cada vez que entres.</p>
+          <div class="vt-sync-box" style="border-color:rgba(88,101,242,.45);background:rgba(88,101,242,.08)">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+              <b style="font-size:13px;color:#fff">Login oficial con Discord (OAuth2)</b>
+              <span class="vt-source-pill">${state.auth.oauthConfigured ? 'OAuth2 Activo' : 'Falta Client Secret'}</span>
+            </div>
+            ${state.auth.authenticated
+              ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+                   <span style="font-size:12.5px;color:var(--teal)">Sesión activa como <b>${esc(state.user.handle)}</b> (${esc(state.user.rank)})</span>
+                   <button type="button" class="btn btn-outline btn-sm js-discord-logout">${SVG.logout} Cerrar sesión</button>
+                 </div>`
+              : `<button type="button" class="btn btn-discord js-discord-login" style="width:100%;justify-content:center">${SVG.discord} Continuar con Discord</button>
+                 ${!state.auth.oauthConfigured ? `<small style="font-size:11.5px;color:var(--tx-3);line-height:1.45">Admin: agrega <code>DISCORD_CLIENT_SECRET</code> en Cloudflare y la Redirect URI <code>${esc(state.auth.redirectUri)}</code> en Discord Developer Portal.</small>` : ''}`}
+          </div>
           <div class="vt-sync-box">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
               <b style="font-size:12.5px;color:#fff">Buscar tu perfil en VANTS Creators (${state.discordMembers.length} miembros)</b>
@@ -2939,6 +3027,26 @@
       const name = state.viewedPlayer ? state.viewedPlayer.player : `${state.user.handle} ${state.user.tag || '#VANTS'}`;
       navigator.clipboard?.writeText(name).catch(() => {});
       toast(`ID copiado: ${name}`);
+      return;
+    }
+    if (t.closest('.js-discord-login')) {
+      if (state.auth.oauthConfigured) {
+        window.location.href = '/api/auth/discord/login';
+      } else {
+        state.modal = 'rank-picker';
+        renderModals();
+        toast('Configura DISCORD_CLIENT_SECRET en Cloudflare para activar el login OAuth2 (o elige tu perfil abajo)');
+      }
+      return;
+    }
+    if (t.closest('.js-discord-logout')) {
+      try { await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }); } catch {}
+      state.auth.authenticated = false;
+      state.user = { ...state.user, discordAuthed: false };
+      saveUserLocally(state.user);
+      state.modal = null;
+      toast('Sesión de Discord cerrada');
+      render();
       return;
     }
     if (t.closest('.js-scroll-ranking')) {
