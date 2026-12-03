@@ -20,7 +20,18 @@
     diamond: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><path d="M12 2l8 10-8 10L4 12 12 2z" fill="rgba(255,255,255,0.2)"/></svg>',
     hash: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 9h14M5 15h14M10 4L8 20M16 4l-2 16"/></svg>',
     mic: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg>',
+    camera: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>',
   };
+
+  const AVATAR_PRESETS = [
+    { src: 'assets/c492c.png', label: 'VANTS Pro' },
+    { src: 'assets/36684.png', label: 'Cyber' },
+    { src: 'assets/4cea5.png', label: 'Valorant' },
+    { src: 'assets/5e537.png', label: 'Apex' },
+    { src: 'assets/86f25.png', label: 'Fortnite' },
+    { src: 'assets/76331.png', label: 'Helldivers' },
+  ];
+  const AVATAR_COLORS = ['#ef233c', '#2dd4bf', '#7c3aed', '#3b82f6', '#f5a623'];
 
   // Poster visual styling per game (using our generated vertical poster + dark artwork)
   const POSTER_ART = {
@@ -84,14 +95,16 @@
     profileMatchFilter: 'all', // 'all' | 'win' | 'loss'
     viewedPlayer: null, // null = current user, or leaderboard entry object
     intQuery: '',
-    intCats: new Set(['Adaptadores']),
+    intCats: new Set(),
     installedInts: new Set(['i_riot', 'i_clipper', 'i_anticheat']),
     channelId: 'sala-general',
     playingGameId: null,
     download: null,
     deferredInstall: null,
     liveConnected: false,
+    staticMode: false,
     modal: null,
+    photoDraft: null,
     token: localStorage.getItem('vants.token') || '',
     user: {
       handle: 'Jhoan_VANTS', tag: '#VANTS', rank: 'Radiante · 2480 RR', peakRank: 'Radiante · Top 500 LATAM',
@@ -111,21 +124,191 @@
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); state.deferredInstall = e; render(); });
 
+  // ---------- Cloudflare Pages Static Mode Fallback (localStorage) ----------
+  const STATIC_KEY = 'vants.trackx.static.v1';
+  function seedStaticDb() {
+    return {
+      user: { ...state.user },
+      games: [
+        { id: 'g_valorant', title: 'VALORANT', genre: 'SHOOTER', serverId: 'valorant', logo: 'assets/4cea5.png', cover: 'assets/hero-arena.jpg', version: 'v9.11 · Episodio 9', status: 'installed', sizeGb: 42.4, hours: 318.5, ping: '24 ms · Caracas / Miami', serverHealth: 'OPERATIVO', patchNotes: 'Ajuste de mapas competitivos, balance de centinelas y mejoras de tickrate 128Hz.' },
+        { id: 'g_apex', title: 'Apex Legends', genre: 'SHOOTER', serverId: 'apex', logo: 'assets/5e537.png', cover: 'assets/card-tournament.jpg', version: 'v23.1 · Parche 1.4 GB', status: 'update', sizeGb: 1.4, hours: 142.0, ping: '34 ms · São Paulo / US-East', serverHealth: 'OPERATIVO', patchNotes: 'Parche de estabilidad para Arena Blitz Trios y nuevo modo Ranked Rumble.' },
+        { id: 'g_fortnite', title: 'Fortnite', genre: 'SHOOTER', serverId: 'fortnite', logo: 'assets/86f25.png', cover: 'assets/bento-hardware.jpg', version: 'v32.10 · Zero Build', status: 'installed', sizeGb: 68.2, hours: 95.2, ping: '29 ms · NA-East', serverHealth: 'OPERATIVO', patchNotes: 'Rotación de armas competitivas para VANTS Zero Build Cup.' },
+        { id: 'g_helldivers', title: 'HELLDIVERS II', genre: 'SHOOTER', serverId: 'helldivers', logo: 'assets/76331.png', cover: 'assets/hero-arena.jpg', version: 'v1.001 · Escalation', status: 'available', sizeGb: 71.0, hours: 28.4, ping: '41 ms · LATAM', serverHealth: 'OPERATIVO', patchNotes: 'Nuevas estratagemas tácticas y soporte cooperativo de escuadras VANTS.' },
+        { id: 'g_destiny2', title: 'DESTINY 2', genre: 'SHOOTER', serverId: 'destiny2', logo: 'assets/31153.png', cover: 'assets/card-studio.jpg', version: 'v8.1 · Revenant', status: 'available', sizeGb: 104.5, hours: 64.0, ping: '38 ms · US-East', serverHealth: 'OPERATIVO', patchNotes: 'Asaltos de temporada y balance PvP en Crisol.' },
+        { id: 'g_minecraft', title: 'Minecraft', genre: 'SANDBOX', serverId: 'minecraft', logo: 'assets/bb40f.png', cover: 'assets/898f1.png', version: 'v1.21.4 · VANTS SMP', status: 'installed', sizeGb: 2.8, hours: 210.0, ping: '19 ms · Nodo VANTS', serverHealth: 'OPERATIVO', patchNotes: 'Acceso directo en 1 clic al servidor oficial VANTS SMP.' },
+      ],
+      clips: [
+        { id: 'c1', title: 'ACE 1v5 en Ascent · Final Split 03', game: 'VALORANT', author: 'Kripto_Jhoan', duration: '0:28', tag: 'ACE · 240 FPS', thumb: 'assets/hero-arena.jpg', likes: 42, liked: false, time: 'Hace 2 h' },
+        { id: 'c2', title: 'Clutch último anillo sin escudo', game: 'Apex Legends', author: 'Valkiria_IGL', duration: '0:41', tag: 'CLUTCH · 1080p60', thumb: 'assets/card-tournament.jpg', likes: 31, liked: true, time: 'Hace 5 h' },
+        { id: 'c3', title: 'Setup VANTS + Sniper doble headshot', game: 'Fortnite', author: 'NexoSniper', duration: '0:19', tag: 'CLIPPER AUTO', thumb: 'assets/bento-hardware.jpg', likes: 27, liked: false, time: 'Ayer' },
+      ],
+      tournaments: [
+        { id: 't_copa_latam', title: 'COPA VANTS LATAM · SPLIT 04', game: 'VALORANT', platform: 'PC', prize: '$2,500 USD', date: 'Sáb 14 Dic · 19:00 VET', format: '5v5 · Eliminación doble', slotsMax: 32, image: 'assets/hero-arena.jpg', teams: ['Kripto Gaming', 'Furia Andina', 'Nexo Esports', 'Pulso Ranked', 'Sombra Tactical', 'Valkiria 5'] },
+        { id: 't_apex_blitz', title: 'ARENA BLITZ TRIOS', game: 'Apex Legends', platform: 'PC / CONSOLA', prize: '$1,000 USD', date: 'Dom 15 Dic · 18:00 VET', format: 'Trios · 6 partidas', slotsMax: 20, image: 'assets/card-tournament.jpg', teams: ['Apex Circuito', 'Órbita Squad', 'Relámpago', 'Zero Ping'] },
+        { id: 't_fn_cup', title: 'VANTS ZERO BUILD CUP', game: 'Fortnite', platform: 'MULTIPLATAFORMA', prize: '$750 USD', date: 'Vie 20 Dic · 20:00 VET', format: 'Duos · Puntos por eliminación', slotsMax: 50, image: 'assets/bento-hardware.jpg', teams: ['Brisa Duo', 'Titanes VE', 'Cúspide'] },
+      ],
+      leaderboard: [
+        { pos: 1, player: 'Kripto_Jhoan', team: 'Kripto Gaming', rr: 2640, wr: '68%', tier: 'INMORTAL III', color: '#ff1f3d' },
+        { pos: 2, player: 'Valkiria_IGL', team: 'Valkiria 5', rr: 2515, wr: '64%', tier: 'INMORTAL III', color: '#ff1f3d' },
+        { pos: 3, player: 'NexoSniper', team: 'Nexo Esports', rr: 2430, wr: '61%', tier: 'INMORTAL II', color: '#5b8cff' },
+        { pos: 4, player: 'PulsoZero', team: 'Pulso Ranked', rr: 2390, wr: '59%', tier: 'INMORTAL II', color: '#5b8cff' },
+        { pos: 5, player: 'SombraClutch', team: 'Sombra Tactical', rr: 2285, wr: '57%', tier: 'INMORTAL I', color: '#3ddc84' },
+        { pos: 6, player: 'FuriaAce', team: 'Furia Andina', rr: 2190, wr: '55%', tier: 'ASCENDENTE III', color: '#af52de' },
+      ],
+      voiceRooms: {
+        'Lobby Ranked #1': ['Valkiria_IGL', 'NexoSniper'],
+        'Scrims 5v5': ['PulsoZero', 'SombraClutch', 'FuriaAce'],
+        'Sala Capitanes': [],
+        'Escenario Finales LATAM': ['Host VANTS'],
+      },
+      messages: {
+        'vants:sala-general': [
+          { id: 'm1', author: 'Valkiria_IGL', color: '#ff1f3d', time: '10:30 am', lines: ['¡Qué día para grindear ranked en la sala!'] },
+          { id: 'm2', author: 'NexoSniper', color: '#5b8cff', time: '10:33 am', lines: ['Ya abrieron inscripciones para el Split 04 de VALORANT ($2,500 USD). ¿Quién arma roster hoy?'] },
+        ],
+        'vants:torneos-activos': [
+          { id: 'mt1', author: 'Host VANTS', color: '#ff1f3d', time: '09:00 am', lines: ['Inscripciones abiertas para Copa VANTS Split 04 y Arena Blitz Trios.'] },
+        ],
+        'vants:anuncios-circuito': [
+          { id: 'ma1', author: 'VANTS Staff', color: '#ff1f3d', time: 'Ayer', lines: ['Plataforma VANTS TRACKX activa con Perfil del Jugador, Integraciones y Dashboard operativo.'] },
+        ],
+        'vants:clips-jugadas': [],
+        'vants:buscar-equipo-lfg': [
+          { id: 'ml1', author: 'FuriaAce', color: '#af52de', time: '11:05 am', lines: ['[LFG] Buscamos controlador/centinela Inmortal+ para scrims 5v5 hoy a las 20:00 VET.'] },
+        ],
+      },
+    };
+  }
+
+  let staticDbCache = null;
+  function getStaticDb() {
+    if (!staticDbCache) {
+      try {
+        const raw = localStorage.getItem(STATIC_KEY);
+        staticDbCache = raw ? JSON.parse(raw) : seedStaticDb();
+      } catch { staticDbCache = seedStaticDb(); }
+    }
+    return staticDbCache;
+  }
+  function persistStaticDb() {
+    try { localStorage.setItem(STATIC_KEY, JSON.stringify(getStaticDb())); } catch {}
+  }
+
+  function localNow() {
+    return new Date().toLocaleTimeString('es-VE', { hour: 'numeric', minute: '2-digit', hour12: true }).toLowerCase();
+  }
+
+  function handleStaticApi(path, body = {}) {
+    const db = getStaticDb();
+    if (path === '/api/bootstrap') return db;
+    if (path === '/api/profile/update') {
+      const u = db.user;
+      if (body.handle) u.handle = String(body.handle).trim().slice(0, 24) || u.handle;
+      if (body.tag) { const tg = String(body.tag).trim().slice(0, 10); u.tag = tg.startsWith('#') ? tg : '#' + tg; }
+      if (body.rank) u.rank = String(body.rank).trim().slice(0, 32);
+      if (body.peakRank) u.peakRank = String(body.peakRank).trim().slice(0, 36);
+      if (body.team !== undefined) u.team = String(body.team).trim().slice(0, 32) || 'Agente Libre';
+      if (body.region !== undefined) u.region = String(body.region).trim().slice(0, 32) || 'LATAM';
+      if (body.mainRole !== undefined) u.mainRole = String(body.mainRole).trim().slice(0, 28) || 'Flex';
+      if (body.bio !== undefined) u.bio = String(body.bio).trim().slice(0, 180);
+      if (body.color) u.color = body.color;
+      if (body.avatar !== undefined) u.avatar = body.avatar || null;
+      persistStaticDb();
+      return { user: { ...u } };
+    }
+    if (path === '/api/launcher/install') {
+      const g = db.games.find((x) => x.id === body.gameId);
+      if (g) { g.status = 'installed'; g.version = g.version.replace(/· Parche.*$/, '· Actualizado'); }
+      persistStaticDb();
+      return { game: g, games: db.games };
+    }
+    if (path === '/api/launcher/play') {
+      const g = db.games.find((x) => x.id === body.gameId);
+      if (g) g.hours = +(Number(g.hours || 0) + 0.2).toFixed(1);
+      persistStaticDb();
+      return { game: g, games: db.games, user: db.user };
+    }
+    if (path === '/api/launcher/stop') return { user: db.user };
+    if (path === '/api/clips/create') {
+      const g = db.games.find((x) => x.title === body.game) || db.games[0];
+      const clip = { id: 'c_' + Date.now().toString(36), title: String(body.title || '').trim(), game: g.title, author: db.user.handle, duration: '0:30', tag: 'CLIPPER 60FPS', thumb: g.cover, likes: 1, liked: true, time: 'Justo ahora' };
+      db.clips.unshift(clip);
+      persistStaticDb();
+      return { clip, clips: db.clips };
+    }
+    if (path === '/api/tournaments/create') {
+      const t = { id: 't_' + Date.now().toString(36), title: String(body.title || '').trim().toUpperCase(), game: body.game || 'VALORANT', platform: 'PC', prize: body.prize || '$500 USD', date: 'Próx. Sáb · 19:00 VET', format: '5v5 · Eliminación directa', slotsMax: Number(body.slotsMax) || 16, image: 'assets/hero-arena.jpg', teams: [] };
+      db.tournaments.unshift(t);
+      persistStaticDb();
+      return { tournament: t, tournaments: db.tournaments };
+    }
+    if (path === '/api/tournaments/join') {
+      const t = db.tournaments.find((x) => x.id === body.tournamentId);
+      if (t && body.teamName) { t.teams ||= []; t.teams.push(String(body.teamName).trim()); }
+      persistStaticDb();
+      return { tournament: t };
+    }
+    if (path === '/api/tournaments/delete') {
+      db.tournaments = db.tournaments.filter((x) => x.id !== body.tournamentId);
+      persistStaticDb();
+      return { tournaments: db.tournaments };
+    }
+    if (path === '/api/leaderboard/add') {
+      const player = String(body.player || '').trim();
+      const ex = db.leaderboard.find((x) => x.player.toLowerCase() === player.toLowerCase());
+      if (ex) { ex.team = body.team || ex.team; ex.rr = Number(body.rr) || ex.rr; }
+      else db.leaderboard.push({ pos: 0, player, team: body.team || 'Agente Libre', rr: Number(body.rr) || 2200, wr: '60%', tier: 'INMORTAL II', color: '#ef233c' });
+      db.leaderboard.sort((a, b) => b.rr - a.rr);
+      db.leaderboard.forEach((r, i) => { r.pos = i + 1; });
+      persistStaticDb();
+      return { leaderboard: db.leaderboard };
+    }
+    if (path === '/api/messages') {
+      const key = `${body.serverId || 'vants'}:${body.channelId || 'sala-general'}`;
+      const message = { id: 'm_' + Date.now().toString(36), author: db.user.handle, avatar: db.user.avatar, color: db.user.color || '#ef233c', time: localNow(), lines: [String(body.text || '').trim()] };
+      db.messages[key] ||= [];
+      db.messages[key].push(message);
+      persistStaticDb();
+      return { key, message };
+    }
+    if (path === '/api/announce') {
+      const key = `vants:${body.channelId || 'anuncios-circuito'}`;
+      const message = { id: 'm_' + Date.now().toString(36), author: `VANTS Staff · ${db.user.handle}`, color: '#ef233c', time: localNow(), lines: [String(body.text || '').trim()] };
+      db.messages[key] ||= [];
+      db.messages[key].push(message);
+      persistStaticDb();
+      return { key, message };
+    }
+    if (path === '/api/voice') {
+      Object.keys(db.voiceRooms).forEach((r) => { db.voiceRooms[r] = db.voiceRooms[r].filter((u) => u !== db.user.handle); });
+      if (body.room && db.voiceRooms[body.room]) db.voiceRooms[body.room].push(db.user.handle);
+      persistStaticDb();
+      return { voiceRooms: db.voiceRooms };
+    }
+    return {};
+  }
+
   async function api(path, body) {
+    if (state.staticMode) return handleStaticApi(path, body);
     const headers = { 'Content-Type': 'application/json' };
     if (state.token) headers['Authorization'] = 'Bearer ' + state.token;
     const res = await fetch(path, body ? { method: 'POST', headers, body: JSON.stringify(body) } : { headers });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const ct = res.headers.get('content-type') || '';
+    if (!res.ok || !ct.includes('application/json')) throw new Error('HTTP ' + res.status);
     return res.json();
   }
 
-  const PROFILE_HASH = { s4: '#perfil/temporada-4', overall: '#perfil/historial', comp: '#perfil/torneos' };
+  const PROFILE_HASH = {
+    s4: '#perfil/temporada-4',
+    overall: '#perfil/historial',
+    comp: '#perfil/torneos',
+    integrations: '#perfil/integraciones',
+    dashboard: '#perfil/dashboard',
+  };
   const PAGE_HASH = {
     games: '#juegos',
     tracker: '#tracker',
     profile: '#perfil/temporada-4',
-    integrations: '#integraciones',
-    dashboard: '#dashboard',
     community: '#comunidad',
   };
 
@@ -143,11 +326,11 @@
     const h = (window.location.hash || '').toLowerCase();
     if (h === '#juegos') state.page = 'games';
     else if (h === '#tracker') state.page = 'tracker';
-    else if (h === '#integraciones') state.page = 'integrations';
-    else if (h === '#dashboard') state.page = 'dashboard';
     else if (h === '#comunidad') state.page = 'community';
     else if (h === '#perfil/historial') { state.page = 'profile'; state.profileSeason = 'overall'; }
     else if (h === '#perfil/torneos') { state.page = 'profile'; state.profileSeason = 'comp'; }
+    else if (h === '#perfil/integraciones' || h === '#integraciones') { state.page = 'profile'; state.profileSeason = 'integrations'; }
+    else if (h === '#perfil/dashboard' || h === '#dashboard') { state.page = 'profile'; state.profileSeason = 'dashboard'; }
     else if (h === '#perfil' || h === '#perfil/temporada-4') { state.page = 'profile'; state.profileSeason = 's4'; }
     else syncHash();
     if (shouldRender) render();
@@ -170,7 +353,19 @@
       syncHash();
       render();
       connectSSE();
-    } catch { syncHash(); render(); }
+    } catch {
+      state.staticMode = true;
+      const d = getStaticDb();
+      state.user = d.user || state.user;
+      state.games = d.games || [];
+      state.clips = d.clips || [];
+      state.tournaments = d.tournaments || [];
+      state.leaderboard = d.leaderboard || [];
+      state.voiceRooms = d.voiceRooms || {};
+      state.messagesByKey = d.messages || {};
+      syncHash();
+      render();
+    }
   }
 
   function connectSSE() {
@@ -244,11 +439,12 @@
       ['games', 'Juegos'],
       ['tracker', 'Tracker'],
       ['profile', 'Perfil'],
-      ['integrations', 'Integraciones'],
-      ['dashboard', 'Dashboard'],
       ['community', 'Comunidad'],
     ];
     const showStrip = state.page === 'games' || state.page === 'tracker';
+    const userAvatar = state.user.avatar
+      ? `<img class="hdr-av-mini" src="${state.user.avatar}" alt="${esc(state.user.handle)}">`
+      : SVG.user;
     return `
     <header class="site-header">
       <div class="header-inner">
@@ -257,8 +453,8 @@
           ${navItems.map(([k, lbl]) => `<button class="nav-link ${state.page === k ? 'active' : ''}" data-page="${k}">${lbl}</button>`).join('')}
         </nav>
         <div class="header-right">
-          <span class="live-badge"><i></i>${state.liveConnected ? 'EN VIVO' : 'LOCAL'}</span>
-          <button class="btn btn-outline btn-sm js-my-profile">${SVG.user} ${esc(state.user.handle)}</button>
+          <span class="live-badge"><i></i>${state.liveConnected ? 'EN VIVO' : state.staticMode ? 'ACTIVO' : 'LOCAL'}</span>
+          <button class="btn btn-outline btn-sm js-my-profile">${userAvatar} ${esc(state.user.handle)}</button>
           <button class="btn btn-red btn-sm js-install-pwa">${SVG.win} Descargar</button>
         </div>
       </div>
@@ -315,8 +511,8 @@
           <h4>Plataforma</h4>
           <button data-page="games">Todos los juegos</button>
           <button data-page="tracker">Tracker de partidas</button>
-          <button data-page="integrations">Integraciones</button>
-          <button data-page="dashboard">Dashboard operativo</button>
+          <button data-pseason="integrations">Integraciones del perfil</button>
+          <button data-pseason="dashboard">Dashboard del perfil</button>
           <button data-page="community">Salas de comunidad</button>
         </div>
         <div class="footer-col">
@@ -943,7 +1139,7 @@
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
               <button class="btn btn-red btn-sm js-open-create-t">+ Crear Torneo</button>
               <button class="btn btn-outline btn-sm js-go-tourney-chat">Sala #torneos-activos</button>
-              <button class="btn btn-outline btn-sm" data-page="dashboard">Dashboard HQ</button>
+              <button class="btn btn-outline btn-sm" data-pseason="dashboard">Dashboard HQ</button>
             </div>
           </div>
 
@@ -972,7 +1168,7 @@
                 <h3>Torneos VANTS Abiertos</h3>
                 <p class="matte-sub" style="margin-top:4px">Inscribe a ${esc(p.team)} en vivo y sincroniza brackets con el servidor</p>
               </div>
-              <button class="btn btn-outline btn-sm" data-page="dashboard">Gestionar todos</button>
+              <button class="btn btn-outline btn-sm" data-pseason="dashboard">Gestionar todos</button>
             </div>
 
             <div style="display:flex;flex-direction:column;gap:12px">
@@ -1016,15 +1212,171 @@
       </div>`;
     }
 
+    if (season === 'integrations') {
+      const categories = ['Adaptadores', 'Overlays', 'Clipper', 'Anti-Cheat', 'Comunidad', 'Audio & Voz'];
+      const q = state.intQuery.trim().toLowerCase();
+      const list = INTEGRATIONS.filter((it) => {
+        const catOk = state.intCats.size === 0 || state.intCats.has(it.cat);
+        const qOk = !q || it.name.toLowerCase().includes(q) || it.desc.toLowerCase().includes(q) || it.cat.toLowerCase().includes(q);
+        return catOk && qOk;
+      });
+      tabBody = `
+      <div class="kpi-row" style="margin-bottom:0">
+        <div class="kpi-box"><small>Integraciones Activas</small><b>${state.installedInts.size}</b><span>Sincronizadas con tu perfil</span></div>
+        <div class="kpi-box"><small>Catálogo Disponible</small><b>${INTEGRATIONS.length}</b><span>Adaptadores y overlays</span></div>
+        <div class="kpi-box"><small>Adaptador Principal</small><b>Riot API</b><span>Telemetría 128Hz</span></div>
+        <div class="kpi-box"><small>Estado Anti-Cheat</small><b>OK</b><span>Kernel Guard verificado</span></div>
+      </div>
+
+      <div class="prof-int-split">
+        <aside class="astro-sidebar">
+          <div class="astro-search">
+            ${SVG.search}
+            <input id="int-search" value="${esc(state.intQuery)}" placeholder="Buscar integración..." autocomplete="off">
+          </div>
+
+          <div>
+            <div class="filter-head">
+              <h2>Filtros</h2>
+              <button class="js-reset-int">restablecer</button>
+            </div>
+            <div style="margin-top:16px;font-family:var(--f-mono);font-size:12px;color:var(--tx-2)">Categorías</div>
+            <div class="cat-list">
+              ${categories.map((cat) => {
+                const on = state.intCats.has(cat);
+                return `
+                <button class="cat-check ${on ? 'on' : ''}" data-intcat="${esc(cat)}">
+                  <span class="cat-box">${on ? SVG.check : ''}</span>
+                  <span>${esc(cat)}</span>
+                </button>`;
+              }).join('')}
+            </div>
+          </div>
+
+          <div class="submit-box">
+            <h3>Proponer integración</h3>
+            <p>¿Creaste un overlay, adaptador o plugin para VANTS? Compártelo con la comunidad.</p>
+            <button class="btn btn-red btn-sm" data-page="community">Proponer en Comunidad</button>
+          </div>
+        </aside>
+
+        <div>
+          <div class="prof-int-grid">
+            ${list.map((it) => {
+              const inst = state.installedInts.has(it.id);
+              return `
+              <article class="astro-card ${inst ? 'installed-card' : ''}" data-toggle-int="${it.id}" style="cursor:pointer">
+                ${it.isNew ? '<span class="astro-ribbon">NEW</span>' : ''}
+                <div class="astro-icon-circle" ${it.iconBg ? `style="background:${it.iconBg}"` : ''}><img src="${it.icon}" alt="${esc(it.name)}"></div>
+                <h3>${esc(it.name)} ${it.official ? SVG.verified : ''}</h3>
+                <p>${esc(it.desc)}</p>
+                <div class="astro-card-foot">
+                  <span>${SVG.dl} ${esc(it.dl)}</span>
+                  <span style="color:${inst ? 'var(--teal)' : 'var(--tx-3)'}">${inst ? 'ACTIVO' : 'INSTALAR'}</span>
+                </div>
+              </article>`;
+            }).join('')}
+          </div>
+          ${!list.length ? '<p style="color:var(--tx-3);font-size:14px">No se encontraron integraciones con ese filtro.</p>' : ''}
+        </div>
+      </div>`;
+    } else if (season === 'dashboard') {
+      const totalMsgs = Object.values(state.messagesByKey).reduce((a, b) => a + b.length, 0);
+      const totalTeams = state.tournaments.reduce((a, t) => a + (t.teams ? t.teams.length : 0), 0);
+      const voiceUsers = Object.values(state.voiceRooms).reduce((a, b) => a + b.length, 0);
+      const totalPrize = state.tournaments.reduce((a, t) => {
+        const m = String(t.prize || '').replace(/,/g, '').match(/(\d+)/);
+        return a + (m ? Number(m[1]) : 0);
+      }, 0);
+      tabBody = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+        <div>
+          <h2 style="font-size:20px">Dashboard Operativo · ${esc(p.handle)}</h2>
+          <p style="font-size:13px;color:var(--tx-3);margin-top:4px">Control de torneos, tabla Ranked LATAM y anuncios en tiempo real desde tu perfil.</p>
+        </div>
+        <div style="display:flex;gap:10px">
+          <button class="btn btn-outline btn-sm js-open-rank">+ Actualizar Ranked</button>
+          <button class="btn btn-red btn-sm js-open-create-t">+ Crear Torneo</button>
+        </div>
+      </div>
+
+      <div class="kpi-row" style="margin-bottom:0">
+        <div class="kpi-box"><small>Mensajes en vivo</small><b>${totalMsgs}</b><span>${state.staticMode ? 'Guardado en navegador' : 'Sincronizado por SSE'}</span></div>
+        <div class="kpi-box"><small>Equipos inscritos</small><b>${totalTeams}</b><span>En ${state.tournaments.length} torneos</span></div>
+        <div class="kpi-box"><small>Jugadores en voz</small><b>${voiceUsers}</b><span>Salas competitivas</span></div>
+        <div class="kpi-box"><small>Bolsa de premios</small><b>$${totalPrize.toLocaleString('en-US')}</b><span>USD Split 04</span></div>
+      </div>
+
+      <div class="two-col">
+        <div class="matte-card">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <h3>Torneos Abiertos</h3>
+            <button class="btn btn-outline btn-sm js-open-create-t">+ Nuevo</button>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:12px">
+            ${state.tournaments.map((t) => `
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--bg)">
+                <div>
+                  <b style="font-size:14px;display:block">${esc(t.title)}</b>
+                  <span style="font-size:12px;color:var(--tx-3)">${esc(t.game)} · ${esc(t.prize)} · ${(t.teams || []).length}/${t.slotsMax} equipos</span>
+                </div>
+                <div style="display:flex;gap:6px">
+                  <button class="btn btn-red btn-sm" data-join-t="${t.id}">Inscribir</button>
+                  <button class="btn btn-outline btn-sm" data-del-t="${t.id}">Eliminar</button>
+                </div>
+              </div>`).join('')}
+          </div>
+        </div>
+
+        <div class="matte-card">
+          <h3>Tabla Ranked LATAM</h3>
+          <table class="stat-table">
+            <thead><tr><th>#</th><th>Jugador</th><th>Equipo</th><th>WR</th><th>RR</th><th></th></tr></thead>
+            <tbody>
+              ${state.leaderboard.map((r) => `
+                <tr>
+                  <td style="font-family:var(--f-mono);color:var(--red);font-weight:700">#${r.pos}</td>
+                  <td style="color:#fff;font-weight:500">${esc(r.player)}</td>
+                  <td>${esc(r.team)}</td>
+                  <td>${esc(r.wr)}</td>
+                  <td style="font-family:var(--f-mono);color:var(--teal);font-weight:600">${r.rr}</td>
+                  <td style="text-align:right"><button class="btn btn-outline btn-sm" data-inspect-player="${esc(r.player)}">Perfil</button></td>
+                </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="matte-card">
+        <h3>Publicar Anuncio Global</h3>
+        <form id="ann-form" style="display:grid;grid-template-columns:220px 1fr auto;gap:12px;align-items:center">
+          <select id="ann-channel" style="height:40px;border-radius:6px;border:1px solid var(--line);background:var(--bg);padding:0 12px;color:#fff">
+            <option value="anuncios-circuito"># anuncios-circuito</option>
+            <option value="sala-general"># sala-general</option>
+            <option value="torneos-activos"># torneos-activos</option>
+          </select>
+          <input id="ann-text" required placeholder="Escribe un anuncio oficial para transmitir en vivo..." style="height:40px;border-radius:6px;border:1px solid var(--line);background:var(--bg);padding:0 14px;color:#fff;outline:none">
+          <button type="submit" class="btn btn-red">Publicar</button>
+        </form>
+      </div>`;
+    }
+
     return `
     <section class="prof-banner">
       <div class="container">
         <div class="prof-head">
           <div class="prof-id">
             <div class="prof-av-wrap">
-              <div class="prof-av" style="background:${p.color}">
-                ${p.avatar ? `<img src="${p.avatar}" alt="${esc(p.handle)}">` : esc(p.handle.charAt(0).toUpperCase())}
-              </div>
+              ${isMe
+                ? `<button type="button" class="prof-av-btn js-open-photo" title="Cambiar foto de perfil">
+                     <div class="prof-av" style="background:${p.color}">
+                       ${p.avatar ? `<img src="${p.avatar}" alt="${esc(p.handle)}">` : esc(p.handle.charAt(0).toUpperCase())}
+                     </div>
+                     <span class="prof-av-edit">${SVG.camera}<span>Cambiar</span></span>
+                   </button>`
+                : `<div class="prof-av" style="background:${p.color}">
+                     ${p.avatar ? `<img src="${p.avatar}" alt="${esc(p.handle)}">` : esc(p.handle.charAt(0).toUpperCase())}
+                   </div>`}
               <span class="prof-online" title="En línea"></span>
             </div>
             <div>
@@ -1048,7 +1400,8 @@
           <div class="prof-actions">
             ${isMe
               ? `<button class="btn btn-red btn-sm js-open-auth">Editar perfil</button>
-                 <button class="btn btn-outline btn-sm js-share-profile">Compartir perfil</button>
+                 <button class="btn btn-outline btn-sm js-open-photo">${SVG.camera} Cambiar foto</button>
+                 <button class="btn btn-outline btn-sm js-share-profile">Compartir</button>
                  <button class="btn btn-outline btn-sm js-open-clip">Subir clip</button>`
               : `<button class="btn btn-red btn-sm js-my-profile">Volver a mi perfil</button>
                  <button class="btn btn-outline btn-sm js-share-profile">Copiar ID</button>`}
@@ -1063,8 +1416,10 @@
           <a href="#perfil/temporada-4" class="prof-tab ${season === 's4' ? 'active' : ''}" data-pseason="s4">Temporada 4 · Split Actual</a>
           <a href="#perfil/historial" class="prof-tab ${season === 'overall' ? 'active' : ''}" data-pseason="overall">Historial General</a>
           <a href="#perfil/torneos" class="prof-tab ${season === 'comp' ? 'active' : ''}" data-pseason="comp">Torneos VANTS</a>
+          <a href="#perfil/integraciones" class="prof-tab ${season === 'integrations' ? 'active' : ''}" data-pseason="integrations">Integraciones</a>
+          <a href="#perfil/dashboard" class="prof-tab ${season === 'dashboard' ? 'active' : ''}" data-pseason="dashboard">Dashboard</a>
         </nav>
-        <button class="btn btn-outline btn-sm" data-page="tracker">Abrir Tracker de Juegos</button>
+        <button class="btn btn-outline btn-sm" data-page="tracker">Abrir Tracker</button>
       </div>
     </div>
 
@@ -1261,7 +1616,7 @@
       <main class="comm-chat">
         <div class="comm-chat-head">
           <div><b># ${esc(activeCh.name)}</b><span>${esc(activeCh.topic)}</span></div>
-          <button class="btn btn-outline btn-sm" data-page="dashboard">Ir al Dashboard</button>
+          <button class="btn btn-outline btn-sm" data-pseason="dashboard">Ir al Dashboard</button>
         </div>
         <div class="comm-msgs" id="comm-scroll">
           ${msgs.map((m) => `
@@ -1303,12 +1658,66 @@
     if (!state.modal) { root.innerHTML = ''; return; }
     let html = '';
 
-    if (state.modal === 'auth') {
+    if (state.modal === 'photo') {
+      const draft = state.photoDraft || { avatar: state.user.avatar, color: state.user.color || '#ef233c' };
       html = `
       <div class="modal-bg js-close-modal">
-        <form class="modal-box" id="auth-form" onclick="event.stopPropagation()">
+        <form class="modal-box" id="photo-form">
+          <h3>Cambiar foto de perfil</h3>
+          <p>Sube una imagen desde tu equipo, elige un avatar oficial de VANTS o usa tu inicial con color.</p>
+          <div class="av-modal-preview">
+            <div class="av-preview-lg" style="background:${draft.color}">
+              ${draft.avatar ? `<img src="${draft.avatar}" alt="Vista previa">` : esc((state.user.handle || 'V').charAt(0).toUpperCase())}
+            </div>
+            <div style="display:flex;flex-direction:column;gap:8px;flex:1">
+              <label class="btn btn-red btn-sm" style="width:fit-content;cursor:pointer">
+                ${SVG.camera} Subir desde tu PC
+                <input id="avatar-file-input" type="file" accept="image/*" style="display:none">
+              </label>
+              <span style="font-size:11.5px;color:var(--tx-3)">JPG, PNG o WebP · Se ajusta automáticamente a 256×256</span>
+            </div>
+          </div>
+          <div class="f-grp">
+            <label>Avatares VANTS</label>
+            <div class="av-preset-grid">
+              ${AVATAR_PRESETS.map((ap) => `
+                <button type="button" class="av-preset-btn ${draft.avatar === ap.src ? 'active' : ''}" data-pick-avatar="${ap.src}" title="${esc(ap.label)}">
+                  <img src="${ap.src}" alt="${esc(ap.label)}">
+                </button>`).join('')}
+            </div>
+          </div>
+          <div class="f-grp">
+            <label>O usar inicial y color</label>
+            <div class="av-swatches">
+              ${AVATAR_COLORS.map((col) => `
+                <button type="button" class="av-swatch ${!draft.avatar && draft.color === col ? 'active' : ''}" data-pick-color="${col}" style="background:${col}" title="${col}"></button>`).join('')}
+              <button type="button" class="btn btn-outline btn-sm js-clear-avatar" style="margin-left:auto">Quitar foto</button>
+            </div>
+          </div>
+          <div class="modal-foot">
+            <button type="button" class="btn btn-outline js-close-modal">Cancelar</button>
+            <button type="submit" class="btn btn-red">Guardar foto</button>
+          </div>
+        </form>
+      </div>`;
+    } else if (state.modal === 'auth') {
+      html = `
+      <div class="modal-bg js-close-modal">
+        <form class="modal-box" id="auth-form">
           <h3>Editar perfil del jugador</h3>
-          <p>Tu identidad competitiva se guarda en el servidor y se sincroniza en toda la plataforma.</p>
+          <p>Tu identidad competitiva se guarda y se sincroniza en toda la plataforma.</p>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg)">
+            <div style="display:flex;align-items:center;gap:12px">
+              <div class="av-preview-lg" style="width:44px;height:44px;font-size:18px;background:${state.user.color || '#ef233c'}">
+                ${state.user.avatar ? `<img src="${state.user.avatar}" alt="${esc(state.user.handle)}">` : esc((state.user.handle || 'V').charAt(0).toUpperCase())}
+              </div>
+              <div>
+                <b style="font-size:13px;display:block">Foto de perfil</b>
+                <span style="font-size:11.5px;color:var(--tx-3)">Imagen personalizada o avatar VANTS</span>
+              </div>
+            </div>
+            <button type="button" class="btn btn-outline btn-sm js-open-photo">${SVG.camera} Cambiar</button>
+          </div>
           <div style="display:grid;grid-template-columns:1.4fr 0.8fr;gap:10px">
             <div class="f-grp"><label>Nickname</label><input id="a-handle" required maxlength="24" value="${esc(state.user.handle)}"></div>
             <div class="f-grp"><label>Tag</label><input id="a-tag" maxlength="10" value="${esc(state.user.tag || '#VANTS')}"></div>
@@ -1328,7 +1737,7 @@
     } else if (state.modal === 'new-clip') {
       html = `
       <div class="modal-bg js-close-modal">
-        <form class="modal-box" id="clip-form" onclick="event.stopPropagation()">
+        <form class="modal-box" id="clip-form">
           <h3>Capturar clip · VANTS Clipper</h3>
           <p>Guarda tu jugada a 60 FPS y compártela automáticamente en #clips-jugadas.</p>
           <div class="f-grp"><label>Título</label><input id="cl-title" required maxlength="64" placeholder="Ej. Clutch 1v4 en Ascent"></div>
@@ -1339,7 +1748,7 @@
     } else if (state.modal === 'create-tourney') {
       html = `
       <div class="modal-bg js-close-modal">
-        <form class="modal-box" id="ct-form" onclick="event.stopPropagation()">
+        <form class="modal-box" id="ct-form">
           <h3>Crear nuevo torneo</h3>
           <div class="f-grp"><label>Nombre</label><input id="ct-title" required maxlength="60" placeholder="Ej. VANTS MASTERS LATAM"></div>
           <div class="f-grp"><label>Juego</label><input id="ct-game" value="VALORANT"></div>
@@ -1350,7 +1759,7 @@
     } else if (state.modal === 'add-rank') {
       html = `
       <div class="modal-bg js-close-modal">
-        <form class="modal-box" id="rk-form" onclick="event.stopPropagation()">
+        <form class="modal-box" id="rk-form">
           <h3>Actualizar Tabla Ranked</h3>
           <div class="f-grp"><label>Jugador</label><input id="rk-player" required value="${esc(state.user.handle)}"></div>
           <div class="f-grp"><label>Equipo</label><input id="rk-team" value="VANTS Elite VE"></div>
@@ -1363,7 +1772,7 @@
       if (t) {
         html = `
         <div class="modal-bg js-close-modal">
-          <form class="modal-box" id="join-form" onclick="event.stopPropagation()">
+          <form class="modal-box" id="join-form">
             <h3>Inscribir equipo</h3>
             <p>${esc(t.title)} · ${esc(t.prize)}</p>
             <div class="f-grp"><label>Nombre del equipo</label><input id="jn-team" required placeholder="Ej. VANTS Squad"></div>
@@ -1376,7 +1785,7 @@
       if (c) {
         html = `
         <div class="modal-bg js-close-modal">
-          <div class="modal-box" style="width:min(560px,100%)" onclick="event.stopPropagation()">
+          <div class="modal-box" style="width:min(560px,100%)">
             <h3>${esc(c.title)}</h3>
             <img src="${c.thumb}" alt="${esc(c.title)}" style="width:100%;height:260px;object-fit:cover;border-radius:8px;border:1px solid var(--line)">
             <p>${esc(c.game)} · ${esc(c.tag)} · Capturado por ${esc(c.author)}</p>
@@ -1387,6 +1796,44 @@
     }
 
     root.innerHTML = html;
+
+    $('#avatar-file-input')?.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const size = 256;
+          const cv = document.createElement('canvas');
+          cv.width = size; cv.height = size;
+          const ctx = cv.getContext('2d');
+          const side = Math.min(img.width, img.height);
+          const sx = (img.width - side) / 2;
+          const sy = (img.height - side) / 2;
+          ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+          const dataUrl = cv.toDataURL('image/jpeg', 0.88);
+          state.photoDraft = { avatar: dataUrl, color: state.photoDraft?.color || state.user.color || '#ef233c' };
+          renderModals();
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    $('#photo-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const draft = state.photoDraft || { avatar: state.user.avatar, color: state.user.color || '#ef233c' };
+      try {
+        const d = await api('/api/profile/update', { avatar: draft.avatar, color: draft.color });
+        state.user = d.user;
+        state.viewedPlayer = null;
+        state.photoDraft = null;
+        state.modal = null;
+        toast('Foto de perfil actualizada');
+        render();
+      } catch { toast('Error al guardar foto de perfil'); }
+    });
 
     $('#auth-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -1497,8 +1944,31 @@
   // ---------- Delegated Clicks ----------
   document.addEventListener('click', async (e) => {
     const t = e.target;
-    if (t.classList.contains('js-close-modal') || t.closest('button.js-close-modal')) { state.modal = null; renderModals(); return; }
+    if (t.classList.contains('modal-bg') || t.closest('button.js-close-modal')) { state.modal = null; state.photoDraft = null; renderModals(); return; }
     if (t.closest('.js-open-auth')) { state.modal = 'auth'; renderModals(); return; }
+    if (t.closest('.js-open-photo')) {
+      state.photoDraft = { avatar: state.user.avatar || null, color: state.user.color || '#ef233c' };
+      state.modal = 'photo';
+      renderModals();
+      return;
+    }
+    const pa = t.closest('[data-pick-avatar]');
+    if (pa) {
+      state.photoDraft = { avatar: pa.dataset.pickAvatar, color: state.photoDraft?.color || state.user.color || '#ef233c' };
+      renderModals();
+      return;
+    }
+    const pc = t.closest('[data-pick-color]');
+    if (pc) {
+      state.photoDraft = { avatar: null, color: pc.dataset.pickColor };
+      renderModals();
+      return;
+    }
+    if (t.closest('.js-clear-avatar')) {
+      state.photoDraft = { avatar: null, color: state.photoDraft?.color || state.user.color || '#ef233c' };
+      renderModals();
+      return;
+    }
     if (t.closest('.js-my-profile')) { state.viewedPlayer = null; state.page = 'profile'; syncHash(); window.scrollTo(0, 0); render(); return; }
     if (t.closest('.js-go-tourney-chat')) { state.channelId = 'torneos-activos'; state.page = 'community'; syncHash(); window.scrollTo(0, 0); render(); return; }
     if (t.closest('.js-share-profile')) {
@@ -1521,9 +1991,11 @@
     const ps = t.closest('[data-pseason]');
     if (ps) {
       e.preventDefault();
+      state.page = 'profile';
       state.profileSeason = ps.dataset.pseason;
       const targetHash = PROFILE_HASH[state.profileSeason] || '#perfil/temporada-4';
       if (window.location.hash !== targetHash) history.pushState(null, '', targetHash);
+      window.scrollTo(0, 0);
       render();
       return;
     }

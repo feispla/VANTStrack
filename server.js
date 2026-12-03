@@ -237,7 +237,7 @@ function readBody(req) {
     let raw = '';
     req.on('data', (chunk) => {
       raw += chunk;
-      if (raw.length > 1e6) { reject(new Error('Body too large')); req.destroy(); }
+      if (raw.length > 3e6) { reject(new Error('Body too large')); req.destroy(); }
     });
     req.on('end', () => {
       try { resolve(raw ? JSON.parse(raw) : {}); } catch { resolve({}); }
@@ -510,6 +510,19 @@ const server = http.createServer(async (req, res) => {
     if (body.region !== undefined) user.region = String(body.region).trim().slice(0, 32) || 'LATAM';
     if (body.mainRole !== undefined) user.mainRole = String(body.mainRole).trim().slice(0, 28) || 'Flex';
     if (body.bio !== undefined) user.bio = String(body.bio).trim().slice(0, 180);
+    if (body.color && /^#[0-9a-fA-F]{6}$/.test(body.color)) user.color = body.color;
+    if (body.avatar !== undefined) {
+      if (body.avatar === null || body.avatar === '') {
+        user.avatar = null;
+      } else if (
+        typeof body.avatar === 'string' &&
+        body.avatar.length <= 600000 &&
+        (/^assets\/[a-zA-Z0-9._-]+\.(png|jpg|jpeg|webp|svg)$/.test(body.avatar) ||
+          /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(body.avatar))
+      ) {
+        user.avatar = body.avatar;
+      }
+    }
     saveDb();
     return json(res, 200, { user });
   }
