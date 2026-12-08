@@ -986,7 +986,7 @@ const NATIVE_OAUTH_PROVIDERS = {
     type: 'oauth2',
     authorize: 'https://www.epicgames.com/id/authorize',
     token: 'https://api.epicgames.dev/epic/oauth/v2/token',
-    scope: 'basic_profile',
+    scope: 'basic_profile country',
     sendScopeInToken: true,
     pkce: false,
     basicAuth: true,
